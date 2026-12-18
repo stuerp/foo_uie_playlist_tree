@@ -16,7 +16,7 @@
 class uielement_t : public CWindowImpl<uielement_t>
 {
 public:
-    uielement_t() = default;
+    uielement_t();
 
     uielement_t(const uielement_t &) = delete;
     uielement_t(uielement_t &&) = delete;
@@ -24,7 +24,7 @@ public:
     uielement_t & operator=(const uielement_t &) = delete;
     uielement_t & operator=(uielement_t &&) = delete;
 
-    virtual ~uielement_t() = default;
+    virtual ~uielement_t();
 
     #pragma region CWindowImpl<UIElement>
 

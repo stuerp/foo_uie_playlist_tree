@@ -47,12 +47,12 @@
     <ClInclude Include="DropTarget.h" />
     <ClInclude Include="CUIColorClient.h" />
     <ClInclude Include="TreeViewSubclass.h" />
-    <ClInclude Include="Toggle.h" />
     <ClInclude Include="MultiSelectTreeView.h" />
     <ClInclude Include="PlaylistLockManager.h" />
     <ClInclude Include="CUIFontClient.h" />
     <ClInclude Include="StringEnumerator.h" />
     <ClInclude Include="WIC.h" />
+    <ClInclude Include="SharedState.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="README.md" />
