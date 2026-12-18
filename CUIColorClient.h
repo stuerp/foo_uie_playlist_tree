@@ -1,5 +1,5 @@
 
-/** $VER: CUIColorClient.h (2026.07.14) P. Stuer - Columns User Interface support **/
+/** $VER: CUIColorClient.h (2026.12.18) P. Stuer - Columns User Interface support **/
 
 #pragma once
 
@@ -18,14 +18,15 @@ class cui_element_t;
 class cui_color_client_t : public cui::colours::client
 {
 public:
-    cui_color_client_t() { }
+    cui_color_client_t() = default;
 
     cui_color_client_t(const cui_color_client_t &) = delete;
-    cui_color_client_t & operator=(const cui_color_client_t &) = delete;
     cui_color_client_t(cui_color_client_t &&) = delete;
+
+    cui_color_client_t & operator=(const cui_color_client_t &) = delete;
     cui_color_client_t & operator=(cui_color_client_t &&) = delete;
 
-    virtual ~cui_color_client_t() noexcept { }
+    virtual ~cui_color_client_t() = default;
 
     #pragma region cui::colours::client
 

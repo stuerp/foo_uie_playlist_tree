@@ -1,5 +1,5 @@
 
-/** $VER: UIElement.h (2026.08.31) P. Stuer **/
+/** $VER: UIElement.h (2026.12.18) P. Stuer **/
 
 #pragma once
 
@@ -16,14 +16,15 @@
 class uielement_t : public CWindowImpl<uielement_t>
 {
 public:
-    uielement_t();
+    uielement_t() = default;
 
     uielement_t(const uielement_t &) = delete;
-    uielement_t & operator=(const uielement_t &) = delete;
     uielement_t(uielement_t &&) = delete;
+
+    uielement_t & operator=(const uielement_t &) = delete;
     uielement_t & operator=(uielement_t &&) = delete;
 
-    virtual ~uielement_t();
+    virtual ~uielement_t() = default;
 
     #pragma region CWindowImpl<UIElement>
 

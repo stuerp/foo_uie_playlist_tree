@@ -18,14 +18,15 @@ class cui_color_client_t;
 class cui_element_t : public playlist_uielement_t, public uie::window
 {
 public:
-    cui_element_t();
+    cui_element_t() = default;
 
     cui_element_t(const cui_element_t &) = delete;
-    cui_element_t & operator=(const cui_element_t &) = delete;
     cui_element_t(cui_element_t &&) = delete;
+
+    cui_element_t & operator=(const cui_element_t &) = delete;
     cui_element_t & operator=(cui_element_t &&) = delete;
 
-    virtual ~cui_element_t() { }
+    virtual ~cui_element_t() = default;
 
     #pragma region uie::window
 

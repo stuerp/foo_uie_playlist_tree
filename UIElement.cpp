@@ -10,20 +10,6 @@
 #pragma hdrstop
 
 /// <summary>
-/// Initializes a new instance.
-/// </summary>
-uielement_t::uielement_t()
-{
-}
-
-/// <summary>
-/// Deletes this instance.
-/// </summary>
-uielement_t::~uielement_t()
-{
-}
-
-/// <summary>
 /// Handles a change of the user interface colors.
 /// </summary>
 void uielement_t::OnColorsChanged() noexcept

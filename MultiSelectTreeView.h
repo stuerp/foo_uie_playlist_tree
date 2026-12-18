@@ -19,7 +19,7 @@ public:
     multi_select_tree_view_t & operator=(const multi_select_tree_view_t &) = delete;
     multi_select_tree_view_t & operator=(multi_select_tree_view_t &&) = delete;
 
-    virtual ~multi_select_tree_view_t() noexcept { };
+    virtual ~multi_select_tree_view_t() = default;
 
     /// <summary>
     /// 

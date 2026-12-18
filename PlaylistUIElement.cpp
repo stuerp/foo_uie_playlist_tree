@@ -1,5 +1,5 @@
 
-/** $VER: PlaylistsUIElement.cpp (2026.08.15) P. Stuer **/
+/** $VER: PlaylistsUIElement.cpp (2026.12.18) P. Stuer **/
 
 #include "pch.h"
 
@@ -19,6 +19,7 @@
 #pragma hdrstop
 
 static int FindMenuItemPosition(HMENU hMenu, const std::wstring & menuName) noexcept;
+static std::vector<std::wstring> GetFilePaths(IDataObject * dataObject);
 
 /// <summary>
 /// Initializes a new instance. Note to self: Don't put anything expensive here. Brain-dead CUI constructs and destructs UI elements at will.
@@ -1734,7 +1735,18 @@ void playlist_uielement_t::DropFiles(IDataObject * dataObject) noexcept
 
     {
         if ((Node == nullptr) || Node->IsFolder)
-            Index = _PlaylistManager->create_playlist_autoname();
+        {
+            const auto FilePaths = GetFilePaths(dataObject);
+
+            if (!FilePaths.empty())
+            {
+                const auto PlayListName = std::filesystem::path(FilePaths[0]).stem().string();
+
+                Index = _PlaylistManager->create_playlist(PlayListName.c_str(), PlayListName.size(), Index);
+            }
+            else
+                Index = _PlaylistManager->create_playlist_autoname();
+        }
         else
             Index = _PlaylistManager->find_playlist_by_guid(Node->Id);
 
@@ -2242,6 +2254,51 @@ static int FindMenuItemPosition(HMENU hMenu, const std::wstring & menuName) noex
     }
 
     return -1;
+}
+
+/// <summary>
+/// Gets the file paths of the dropped files from the data object.
+/// </summary>
+static std::vector<std::wstring> GetFilePaths(IDataObject * dataObject)
+{
+    std::vector<std::wstring> FilePaths;
+
+    if (dataObject == nullptr)
+        return FilePaths;
+
+    FORMATETC Format =
+    {
+        .cfFormat = CF_HDROP,
+        .dwAspect = DVASPECT_CONTENT,
+        .lindex   = -1,
+        .tymed    = TYMED_HGLOBAL
+    };
+
+    STGMEDIUM Medium = { };
+
+    if (FAILED(dataObject->GetData(&Format, &Medium)))
+        return FilePaths;
+
+    const HDROP hDrop = (HDROP) Medium.hGlobal;
+
+    const UINT DropCount = ::DragQueryFileW(hDrop, 0xFFFFFFFF, nullptr, 0);
+
+    for (UINT i = 0; i < DropCount; ++i)
+    {
+        const UINT Size = ::DragQueryFileW(hDrop, i, nullptr, 0);
+
+        std::wstring FilePath(Size + 1, L'\0');
+
+        ::DragQueryFileW(hDrop, i, FilePath.data(), Size + 1);
+
+        FilePath.resize(Size);
+
+        FilePaths.push_back(std::move(FilePath));
+    }
+
+    ::ReleaseStgMedium(&Medium);
+
+    return FilePaths;
 }
 
 tracker_t<playlist_uielement_t> _UIElementTracker;

@@ -21,13 +21,6 @@ static cui::colours::client::factory<cui_color_client_t> _CUIColorClientFactory;
 static cui::fonts::client::factory<cui_font_client_t> _CUIFontClientFactory;
 
 /// <summary>
-/// Initializes a new instance.
-/// </summary>
-cui_element_t::cui_element_t()
-{
-}
-
-/// <summary>
 /// Creates or transfers the window.
 /// </summary>
 HWND cui_element_t::create_or_transfer_window(HWND hParent, const window_host_ptr & newHost, const ui_helpers::window_position_t & position)

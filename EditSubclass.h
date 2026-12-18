@@ -1,5 +1,5 @@
 
-/** $VER: EditSubclass.h (2026.08.13) P. Stuer **/
+/** $VER: EditSubclass.h (2026.12.18) P. Stuer **/
 
 #pragma once
 
@@ -14,7 +14,7 @@
 class edit_subclass_t
 {
 public:
-    edit_subclass_t() : _OldWndProc(nullptr) { }
+    edit_subclass_t() = default;
 
     /// <summary>
     /// Attaches an existing edit control.
@@ -61,5 +61,5 @@ private:
     }
 
 private:
-    WNDPROC _OldWndProc;
+    WNDPROC _OldWndProc = nullptr;
 };

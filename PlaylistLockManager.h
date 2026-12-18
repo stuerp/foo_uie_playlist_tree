@@ -18,7 +18,7 @@ public:
     playlist_lock_t(const playlist_lock_t &&) = delete;
     playlist_lock_t & operator=(playlist_lock_t &&) = delete;
 
-    virtual ~playlist_lock_t() noexcept { };
+    virtual ~playlist_lock_t() = default;
 
     #pragma region playlist_lock
 

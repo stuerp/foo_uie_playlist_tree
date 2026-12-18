@@ -1,5 +1,5 @@
 
-/** $VER: StringEnumerator.h (2026.08.14) P. Stuer - Implements an IEnumString enumerator for AutoComplete **/
+/** $VER: StringEnumerator.h (2026.12.18) P. Stuer - Implements an IEnumString enumerator for AutoComplete **/
 
 #pragma once
 
@@ -15,9 +15,9 @@
 class string_enumerator_t : public IEnumString
 {
 public:
-    string_enumerator_t() noexcept { }
+    string_enumerator_t() = default;
 
-    virtual ~string_enumerator_t() noexcept { }
+    virtual ~string_enumerator_t() = default;
 
     void Clear() noexcept
     {

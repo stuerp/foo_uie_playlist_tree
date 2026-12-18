@@ -42,7 +42,7 @@ public:
 
     state_t & operator=(const state_t & other) noexcept;
 
-    virtual ~state_t() noexcept { }
+    virtual ~state_t() = default;
 
     void Reset() noexcept;
 

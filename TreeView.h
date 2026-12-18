@@ -1,5 +1,5 @@
 
-/** $VER: TreeView.h (2026.08.13) P. Stuer **/
+/** $VER: TreeView.h (2026.12.18) P. Stuer **/
 
 #pragma once
 
@@ -11,14 +11,15 @@
 class tree_view_t
 {
 public:
-    tree_view_t() : _hTreeView(), _Id(), _IsAttached(false) { };
+    tree_view_t() = default;
 
     tree_view_t(const tree_view_t &) = delete;
     tree_view_t(const tree_view_t &&) = delete;
+
     tree_view_t & operator=(const tree_view_t &) = delete;
     tree_view_t & operator=(tree_view_t &&) = delete;
 
-    virtual ~tree_view_t() noexcept { };
+    virtual ~tree_view_t() = default;
 
     bool Create(HWND hWndParent, size_t id) noexcept;
     void Destroy() noexcept;
@@ -352,9 +353,9 @@ protected:
     bool _ExpandDropTarget = true;
 
 private:
-    HWND _hTreeView;
-    size_t _Id;
-    bool _IsAttached;
+    HWND _hTreeView = NULL;
+    size_t _Id = 0;
+    bool _IsAttached = false;
 
     HIMAGELIST _hDragImageList = NULL;
     DropZone _DropZone = DropZone::Unknown;

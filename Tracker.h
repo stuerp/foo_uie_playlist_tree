@@ -1,5 +1,5 @@
 
-/** $VER: Tracker.h (2026.07.13) P. Stuer - Tracks the registered instances. **/
+/** $VER: Tracker.h (2026.12.18) P. Stuer - Tracks the registered instances. **/
 
 #pragma once
 
@@ -9,14 +9,15 @@ template <typename T>
 class tracker_t
 {
 public:
-    tracker_t() : _Current() { }
+    tracker_t() = default;
 
     tracker_t(const tracker_t &) = delete;
-    tracker_t & operator=(const tracker_t &) = delete;
     tracker_t(tracker_t &&) = delete;
+
+    tracker_t & operator=(const tracker_t &) = delete;
     tracker_t & operator=(tracker_t &&) = delete;
 
-    virtual ~tracker_t() { };
+    ~tracker_t() = default;
 
     void Add(T * item) noexcept
     {
@@ -54,6 +55,6 @@ public:
 private:
     std::mutex _Mutex;
 
-    T * _Current;
+    T * _Current = nullptr;
     std::vector<T *> _Items;
 };

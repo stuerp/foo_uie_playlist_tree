@@ -20,14 +20,14 @@ enum LogLevel
 class ILog
 {
 public:
-    ILog() noexcept { };
+    ILog() = default;
 
     ILog(const ILog &) = delete;
     ILog(const ILog &&) = delete;
     ILog & operator=(const ILog &) = delete;
     ILog & operator=(ILog &&) = delete;
 
-    virtual ~ILog() noexcept { };
+    virtual ~ILog() = default;
 
     virtual ILog & SetLevel(LogLevel level) noexcept = 0;
     virtual LogLevel GetLevel() const noexcept = 0;
