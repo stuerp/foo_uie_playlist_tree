@@ -1,5 +1,5 @@
 
-/** $VER: PlaylistsTreeView.cpp (2026.08.31) P. Stuer **/
+/** $VER: PlaylistsTreeView.cpp (2026.12.18) P. Stuer **/
 
 #include "pch.h"
 
@@ -296,14 +296,8 @@ const auto Indent = TreeView_GetIndent(Get());
         {
             SIZE GlyphSize = { (LONG) imageWidth, (LONG) imageWidth };
 
-            HTHEME hTheme = ::OpenThemeData(Get(), L"TREEVIEW");
-
-            if (hTheme)
-            {
-                ::GetThemePartSize(hTheme, NULL, TVP_GLYPH, GLPS_CLOSED, NULL, TS_TRUE, &GlyphSize);
-
-                ::CloseThemeData(hTheme);
-            }
+            if (_hThemeTreeView)
+                ::GetThemePartSize(_hThemeTreeView, NULL, TVP_GLYPH, GLPS_CLOSED, NULL, TS_TRUE, &GlyphSize);
 
             RECT rcChevron = { rc.left, rc.top, rcChevron.left + GlyphSize.cx, rc.bottom };
 

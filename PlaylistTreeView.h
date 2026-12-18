@@ -1,5 +1,5 @@
 
-/** $VER: PlaylistsTreeView.h (2026.08.04) P. Stuer **/
+/** $VER: PlaylistsTreeView.h (2026.12.18) P. Stuer **/
 
 #pragma once
 
@@ -22,14 +22,25 @@ using json = nlohmann::ordered_json;
 class playlist_tree_view_t : public tree_view_t
 {
 public:
-    playlist_tree_view_t() : tree_view_t() { };
+    playlist_tree_view_t() : tree_view_t()
+    {
+        _hThemeTreeView = ::OpenThemeData(Get(), L"TREEVIEW");
+    };
 
     playlist_tree_view_t(const playlist_tree_view_t &) = delete;
     playlist_tree_view_t(const playlist_tree_view_t &&) = delete;
+
     playlist_tree_view_t & operator=(const playlist_tree_view_t &) = delete;
     playlist_tree_view_t & operator=(playlist_tree_view_t &&) = delete;
 
-    virtual ~playlist_tree_view_t() noexcept { };
+    virtual ~playlist_tree_view_t()
+    {
+        if (_hThemeTreeView)
+        {
+            ::CloseThemeData(_hThemeTreeView);
+            _hThemeTreeView = NULL;
+        }
+    }
 
     bool GetText(const GUID & id, std::string & text) const noexcept;
 
@@ -181,4 +192,7 @@ private:
 
         return true; // Continue walking.
     }
+
+private:
+    HTHEME _hThemeTreeView = NULL;
 };
