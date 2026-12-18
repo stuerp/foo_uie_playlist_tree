@@ -2017,6 +2017,7 @@ void playlist_uielement_t::ModifyFilterMask(uint32_t newFilterMask) const noexce
 /// <summary>
 /// Returns true if the specified action is prohibited.
 /// </summary>
+#ifdef v1
 bool playlist_uielement_t::IsProhibited(const node_t * node, uint32_t filterMask) const noexcept
 {
     if (node == nullptr)
@@ -2059,6 +2060,56 @@ bool playlist_uielement_t::IsProhibited(const node_t * node, uint32_t filterMask
         return ((FilterMask & filterMask) != 0);
     }
 }
+#else
+bool playlist_uielement_t::IsProhibited(const node_t * node, uint32_t filterMask) const noexcept
+{
+    if (node == nullptr)
+        return false;
+
+    if (node->IsFolder)
+    {
+        // Only check the "Remove Playlist" lock for a folder.
+        if ((filterMask & playlist_lock::filter_remove_playlist) == 0)
+            return false;
+
+        // A folder should not be removed if it contains at least one playlist that has a removal lock.
+        bool FoundLockedPlaylist = false;
+
+        _TreeView.WalkBranch([&](const node_t * child) -> bool
+        {
+            if (child == nullptr || child->IsFolder)
+                return true;
+
+            const size_t Index = _PlaylistManager->find_playlist_by_guid(child->Id);
+
+            if (Index == SIZE_MAX)
+                return true;
+
+            const auto FilterMask = _PlaylistManager->playlist_lock_get_filter_mask(Index);
+
+            if ((FilterMask & playlist_lock::filter_remove_playlist) != 0)
+            {
+                FoundLockedPlaylist = true;
+
+                return false; // Stop walking
+            }
+
+            return true; // Continue walking
+        }, node);
+
+        return FoundLockedPlaylist;
+    }
+
+    const size_t Index = _PlaylistManager->find_playlist_by_guid(node->Id);
+
+    if (Index == SIZE_MAX)
+        return false;
+
+    const auto FilterMask = _PlaylistManager->playlist_lock_get_filter_mask(Index);
+
+    return ((FilterMask & filterMask) != 0);
+}
+#endif
 
 /// <summary>
 /// Calculates the ideal height of the edit box.
