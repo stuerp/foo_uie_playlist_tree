@@ -84,7 +84,7 @@ To create the component first build the x86, x64 and/or ARMEC64 configuration.
 
 v1.6.0.0-alpha2, 2026-12-xx
 
-- Fixed: Work-around for ColumnsUI to enable foobar2000 shortcut keys again.
+- Fixed: Work-around to use foobar2000 shortcut keys again in ColumnsUI.
 - Fixed: A couple of edge cases in the Preferences dialog that could result into a crash.
 
 ## Acknowledgements / Credits
