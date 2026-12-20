@@ -1,5 +1,5 @@
 
-/** $VER: PlaylistsUIElement.h (2026.08.14) P. Stuer **/
+/** $VER: PlaylistsUIElement.h (2026.12.20) P. Stuer **/
 
 #pragma once
 
@@ -43,6 +43,14 @@ public:
 protected:
     void SetConfiguration(const char * data, size_t size) noexcept;
     std::string GetConfiguration() const noexcept;
+
+    /// <summary>
+    /// Work-around for ColumnsUI.
+    /// </summary>
+    virtual bool ProcessKeyboardShortcut(WPARAM key) noexcept
+    {
+        return false;
+    }
 
     static std::string GetDefaultConfiguration() noexcept;
 

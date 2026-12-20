@@ -1,5 +1,5 @@
 
-/** $VER: PlaylistsUIElement.cpp (2026.12.18) P. Stuer **/
+/** $VER: PlaylistsUIElement.cpp (2026.12.20) P. Stuer **/
 
 #include "pch.h"
 
@@ -1129,6 +1129,14 @@ LRESULT playlist_uielement_t::OnKeyDown(NMHDR * nmhd) noexcept
         return 0;
 
     const auto nmkd = (NMTVKEYDOWN *) nmhd;
+
+    // Work-around for Columns UI.
+    if (ProcessKeyboardShortcut(nmkd->wVKey))
+    {
+        SetMsgHandled(TRUE);
+
+        return 1;
+    }
 
     switch (nmkd->wVKey)
     {

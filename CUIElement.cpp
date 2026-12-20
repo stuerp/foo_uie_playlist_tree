@@ -1,5 +1,5 @@
 
-/** $VER: CUIElement.cpp (2026.08.10) P. Stuer **/
+/** $VER: CUIElement.cpp (2026.12.20) P. Stuer **/
 
 #include "pch.h"
 
@@ -127,6 +127,20 @@ void cui_element_t::GetFonts() noexcept
     cui::fonts::helper Helper(GUID_UI_ELEMENT); // Use pfc::guid_null for Global
 
     _Theme.SetPlaylistFont(Helper.get_font());
+}
+
+/// <summary>
+/// Forward the foobar2000 keyboard shortcuts.
+/// </summary>
+bool cui_element_t::ProcessKeyboardShortcut(WPARAM key) noexcept
+{
+    if (!_Host.is_valid())
+        return false;
+
+    if (!_Host->get_keyboard_shortcuts_enabled())
+        return false;
+
+    return uie::window::g_process_keydown_keyboard_shortcuts(key);
 }
 
 }

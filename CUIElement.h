@@ -1,5 +1,5 @@
 
-/** $VER: CUIElement.h (2026.07.25) P. Stuer - Columns User Interface support **/
+/** $VER: CUIElement.h (2026.12.20) P. Stuer - Columns User Interface support **/
 
 #pragma once
 
@@ -93,6 +93,9 @@ public:
 
     void GetColors() noexcept final;
     void GetFonts() noexcept final;
+
+protected:
+    bool ProcessKeyboardShortcut(WPARAM key) noexcept override;
 
 private:
     window_host_ptr _Host;
