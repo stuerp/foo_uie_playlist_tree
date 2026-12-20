@@ -1,5 +1,5 @@
 
-/** $VER: Preferences.cpp (2026.08.31) P. Stuer **/
+/** $VER: Preferences.cpp (2026.12.20) P. Stuer **/
 
 #include "pch.h"
 
@@ -8,6 +8,7 @@
 #include <helpers/atl-misc.h>
 #include <helpers/DarkMode.h>
 
+#include <format>
 #include <ranges>
 #include <cctype>
 
@@ -32,12 +33,12 @@
 class preferences_t : public CDialogImpl<preferences_t>, public preferences_page_instance, public ui_config_callback
 {
 public:
-    preferences_t(preferences_page_callback::ptr callback) : m_bMsgHandled(FALSE), _Callback(callback), _State()
+    preferences_t(preferences_page_callback::ptr callback) : m_bMsgHandled(FALSE), _Callback(callback)
     {
         icon_list_t::Register(THIS_HINSTANCE);
     }
 
-    virtual ~preferences_t() { }
+    virtual ~preferences_t() = default;
 
     enum
     {
@@ -74,6 +75,9 @@ public:
     /// </summary>
     virtual void apply() final
     {
+        if (_State == nullptr)
+            return;
+
         *_State = _NewState;
 
         auto CurrentElement = _UIElementTracker.GetCurrent();
@@ -89,6 +93,9 @@ public:
     /// </summary>
     virtual void reset() final
     {
+        if (_State == nullptr)
+            return;
+
         _NewState.Reset();
 
         InitializeControls();
@@ -127,7 +134,7 @@ private:
     /// <summary>
     /// Initializes the dialog.
     /// </summary>
-    BOOL OnInitDialog(CWindow, LPARAM) noexcept
+    BOOL OnInitDialog(CWindow, LPARAM)
     {
         static const std::unordered_map<int, const char *> Tips =
         {
@@ -169,10 +176,19 @@ private:
             _ToolTipControl.SetMaxTipWidth(200);
 
             ::SetWindowTheme(_ToolTipControl, _DarkMode ? L"DarkMode_Explorer" : nullptr, nullptr);
-        }
 
-        for (const auto & [Id, Text] : Tips)
-            _ToolTipControl.AddTool(CToolInfo(TTF_IDISHWND | TTF_SUBCLASS, m_hWnd, (UINT_PTR) GetDlgItem(Id).m_hWnd, nullptr, (LPWSTR) msc::UTF8ToWide(Text).c_str()));
+            for (const auto & [Id, Text] : Tips)
+            {
+                const auto hWnd = GetDlgItem(Id).m_hWnd;
+
+                if (hWnd == NULL)
+                    continue;
+
+                const auto TextW = msc::UTF8ToWide(Text);
+
+                _ToolTipControl.AddTool(CToolInfo(TTF_IDISHWND | TTF_SUBCLASS, m_hWnd, (UINT_PTR) hWnd, nullptr, (LPWSTR) TextW.c_str()));
+            }
+        }
 
         _DarkMode.AddDialogWithControls(*this);
 
@@ -188,6 +204,8 @@ private:
     /// </summary>
     void OnDestroy()
     {
+        SendDlgItemMessageW(IDC_IMAGE_LIST, ILM_SETIMAGELIST, 0, 0);
+
         _ImageList.Reset();
     }
 
@@ -207,6 +225,8 @@ private:
     void InitializeControls()
     {
         auto Scope = toggle_t(_IgnoreNotifications, true);
+
+        _NewState._ImageSize = std::clamp(_NewState._ImageSize, (uint32_t) 16, (uint32_t) 256);
 
         // Text Format
         {
@@ -247,11 +267,7 @@ private:
 
         // Image Size
         {
-            wchar_t Text[32];
-
-            _itow_s(std::clamp((int) _NewState._ImageSize, 16, 256), Text, _countof(Text), 10);
-
-            SetDlgItemTextW(IDC_IMAGE_SIZE, Text);
+            SetDlgItemTextW(IDC_IMAGE_SIZE, std::to_wstring(_NewState._ImageSize).c_str());
         }
 
         // Quick Search
@@ -290,8 +306,11 @@ private:
     /// <summary>
     /// Handles an update of the selected item of a combo box.
     /// </summary>
-    void OnSelectionChange(UINT, int id, CWindow w) noexcept
+    void OnSelectionChange(UINT, int id, CWindow w)
     {
+        if (_IgnoreNotifications)
+            return;
+
         auto cb = (CComboBox) w;
 
         const auto SelectedIndex = cb.GetCurSel();
@@ -330,7 +349,7 @@ private:
     /// <summary>
     /// Handles a textbox change.
     /// </summary>
-    void OnEditChange(UINT, int id, CWindow wnd) noexcept
+    void OnEditChange(UINT, int id, CWindow wnd)
     {
         if (_IgnoreNotifications)
             return;
@@ -344,9 +363,11 @@ private:
                 auto Edit = (CEdit) wnd;
 
                 {
-                    Text.resize(1024);
+                    Text.resize((size_t) Edit.GetWindowTextLengthW() + 1);
 
-                    Edit.GetWindowTextW(Text.data(), (int) Text.size());
+                    const auto Length = Edit.GetWindowTextW(Text.data(), (int) Text.size());
+
+                    Text.resize((size_t) Length);
 
                     _NewState._TextFormat = msc::WideToUTF8(Text).c_str();
                 }
@@ -358,9 +379,11 @@ private:
                 auto Edit = (CEdit) wnd;
 
                 {
-                    Text.resize(1024);
+                    Text.resize((size_t) Edit.GetWindowTextLengthW() + 1);
 
-                    Edit.GetWindowTextW(Text.data(), (int) Text.size());
+                    const auto Length = Edit.GetWindowTextW(Text.data(), (int) Text.size());
+
+                    Text.resize((size_t) Length);
 
                     _NewState._ToolTipFormat = msc::WideToUTF8(Text).c_str();
                 }
@@ -374,9 +397,11 @@ private:
                 auto & Image = _NewState._Images[_SelectedImage];
 
                 {
-                    Text.resize(MAX_PATH);
+                    Text.resize((size_t) Edit.GetWindowTextLengthW() + 1);
 
-                    Edit.GetWindowTextW(Text.data(), (int) Text.size());
+                    const auto Length = Edit.GetWindowTextW(Text.data(), (int) Text.size());
+
+                    Text.resize((size_t) Length);
 
                     Image._FilePath  = msc::WideToUTF8(Text).c_str();
                     Image._IconIndex = 0;
@@ -393,7 +418,7 @@ private:
     /// <summary>
     /// Handles a textbox change.
     /// </summary>
-    void OnEditKillFocus(UINT, int id, CWindow wnd) noexcept
+    void OnEditKillFocus(UINT, int id, CWindow wnd)
     {
         if (_IgnoreNotifications)
             return;
@@ -403,21 +428,21 @@ private:
             auto Edit = (CEdit) wnd;
 
             {
-                wchar_t Text[32];
+                std::wstring Text(32, '\0');
 
-                Edit.GetWindowTextW(Text, (int) _countof(Text));
+                Edit.GetWindowTextW(Text.data(), (int) Text.size());
 
-                _NewState._ImageSize = (uint32_t) std::clamp(_wtoi(Text), 16, 256);
+                _NewState._ImageSize = (uint32_t) std::clamp(_wtoi(Text.c_str()), 16, 256);
 
                 // Convert the number back to text in case it got clamped.
-                _itow_s((int) _NewState._ImageSize, Text, _countof(Text), 10);
+                Text = std::to_wstring(_NewState._ImageSize);
 
                 const auto CaretIndex = Edit.GetCaretIndex();
 
                 {
                     auto Scope = toggle_t(_IgnoreNotifications, true);
 
-                    Edit.SetWindowTextW(Text);
+                    Edit.SetWindowTextW(Text.c_str());
                 }
 
                 Edit.SetCaretIndex(CaretIndex);
@@ -434,15 +459,22 @@ private:
     /// </summary>
     void OnButtonClick(UINT, int id, CWindow w) noexcept
     {
+        if (_IgnoreNotifications)
+            return;
+
         switch (id)
         {
             case IDC_FILE_PATH_SELECT:
             {
+                const auto Edit = (CEdit) GetDlgItem(IDC_FILE_PATH);
+
                 std::wstring FilePath;
 
-                FilePath.resize(MAX_PATH);
+                FilePath.resize((size_t) Edit.GetWindowTextLengthW() + 1);
 
-                GetDlgItemTextW(IDC_FILE_PATH, FilePath.data(), (int) FilePath.size());
+                const auto Length = Edit.GetWindowTextW(FilePath.data(), (int) FilePath.size());
+
+                FilePath.resize((size_t) Length);
 
                 if (msc::OpenFileDialog(m_hWnd, { { L"All files (*.*)", L"*.*" }}, 0, L"dll", L"Choose the icon file...", msc::GetFullPath(FilePath).c_str(), FilePath))
                     SetDlgItemTextW(IDC_FILE_PATH, FilePath.c_str());
@@ -485,9 +517,14 @@ private:
         if (nmhd->code != ILN_SELCHANGE)
             return FALSE;
 
+        const auto Index = SendDlgItemMessageW(IDC_IMAGE_LIST, ILM_GETSELECTEDITEM);
+
+        if (Index == -1)
+            return FALSE;
+
         auto & Image = _NewState._Images[_SelectedImage];
 
-        Image._IconIndex = (uint32_t) SendDlgItemMessageW(IDC_IMAGE_LIST, ILM_GETSELECTEDITEM);
+        Image._IconIndex = (uint32_t) Index;
 
         OnChanged();
 
@@ -507,9 +544,8 @@ private:
     /// </summary>
     bool HasChanged() noexcept
     {
-        std::wstring Text;
-
-        Text.resize(4096);
+        if (_State == nullptr)
+            return false;
 
         // Text Format
         {
@@ -523,15 +559,16 @@ private:
                 return true;
         }
 
-        auto & Image = _NewState._Images[_SelectedImage];
-
         // File Path and Icon Index
         {
-            if (Image._FilePath != _State->_Images[_SelectedImage]._FilePath)
-                return true;
+            for (size_t i = 0; i < (size_t) ItemImage::Count; ++i)
+            {
+                const auto & OldImage = _State->_Images[i];
+                const auto & NewImage = _NewState._Images[i];
 
-            if (Image._IconIndex != _State->_Images[_SelectedImage]._IconIndex)
-                return true;
+                if (NewImage._FilePath != OldImage._FilePath || NewImage._IconIndex != OldImage._IconIndex)
+                    return true;
+            }
         }
 
         // Image Size
@@ -564,8 +601,10 @@ private:
     /// <summary>
     /// Updates the icon list.
     /// </summary>
-    void UpdateIconList() noexcept
+    void UpdateIconList()
     {
+        auto Scope = toggle_t(_IgnoreNotifications, true);
+
         const auto & Image = _NewState._Images[_SelectedImage];
 
         // Create the file path.
@@ -578,17 +617,33 @@ private:
 
         const auto FilePath = SUCCEEDED(hr) ? Text.c_str() : Image._FilePath;
 
+        HWND hIconList = GetDlgItem(IDC_IMAGE_LIST);
+
+        if (hIconList == NULL)
+            return;
+
         // Create the image list, if necessary.
         {
             int Width = 0, Height = 0;
 
-            if ((_ImageList != NULL) && !::ImageList_GetIconSize(_ImageList, &Width, &Height))
-                return;
+            if (_ImageList != NULL)
+            {
+                if (!::ImageList_GetIconSize(_ImageList, &Width, &Height))
+                {
+                    Width  = 0;
+                    Height = 0;
+                }
+            }
 
             const bool AreEqual = (Width == (int) _NewState._ImageSize) && std::ranges::equal(FilePath, _ImageListFilePath, std::equal_to<>{}, [](unsigned char c) { return std::tolower(c); }, [](unsigned char c) { return std::tolower(c); });
 
             if (!AreEqual)
             {
+                // Detach the image list from the control.
+                {
+                    ::SendMessageW(hIconList, ILM_SETIMAGELIST, 0, 0);
+                }
+
                 _ImageList = image_list_factory_t::Create(FilePath, _NewState._ImageSize);
 
                 if (_ImageList == NULL)
@@ -600,14 +655,16 @@ private:
 
         // Send the image list to the control. Note: We retain ownership of the image list.
         {
-            HWND hIconList = GetDlgItem(IDC_IMAGE_LIST);
-
-            if (hIconList == NULL)
-                return;
-
             ::SendMessageW(hIconList, ILM_SETIMAGELIST, 0, (LPARAM) _ImageList.Get());
 
-            ::SendMessageW(hIconList, ILM_SELECTITEM, (WPARAM) Image._IconIndex, 0);
+            const int Count = _ImageList != NULL ? ::ImageList_GetImageCount(_ImageList.Get()) : 0;
+
+            if (Count > 0)
+            {
+                const uint32_t Index = (Image._IconIndex < (uint32_t) Count) ? Image._IconIndex : 0;
+
+                ::SendMessageW(hIconList, ILM_SELECTITEM, (WPARAM) Index, 0);
+            }
         }
     }
 
@@ -632,16 +689,19 @@ private:
 
         assert(_countof(Map) == ((size_t) ItemImage::Count));
 
-        return (size_t) Map[std::min((size_t) imageIndex, _countof(Map))];
+        if (imageIndex < 0 || imageIndex >= (int) _countof(Map))
+            return (size_t) ItemImage::Folder;
+
+        return (size_t) Map[imageIndex];
     }
 
 private:
     const preferences_page_callback::ptr _Callback;
 
-    size_t _SelectedImage;
-    bool _IgnoreNotifications;
+    size_t _SelectedImage = 0;
+    bool _IgnoreNotifications = false;
 
-    state_t * _State;
+    state_t * _State = nullptr;
     state_t _NewState;
 
     std::string _ImageListFilePath; // The file path of the last loaded image list.
@@ -660,7 +720,7 @@ private:
 class PreferencesPage : public preferences_page_impl<preferences_t>
 {
 public:
-    virtual ~PreferencesPage() { }
+    virtual ~PreferencesPage() = default;
 
     const char * get_name()
     {

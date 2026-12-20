@@ -1,5 +1,5 @@
 
-/** $VER: ImageList.cpp (2026.08.02) P. Stuer **/
+/** $VER: ImageList.cpp (2026.12.20) P. Stuer **/
 
 #include "pch.h"
 
@@ -17,7 +17,7 @@ using namespace Microsoft::WRL;
 /// <summary>
 /// Creates an image list from the icons in the specified file.
 /// </summary>
-HIMAGELIST image_list_factory_t::Create(const std::string & filePath, uint32_t iconSize, uint32_t maxIcons) noexcept
+HIMAGELIST image_list_factory_t::Create(const std::string & filePath, uint32_t iconSize, uint32_t maxIcons)
 {
     HIMAGELIST hImageList = NULL;
 
@@ -29,8 +29,8 @@ HIMAGELIST image_list_factory_t::Create(const std::string & filePath, uint32_t i
 
     if (hModule)
     {
-        if (maxIcons == ~0)
-            maxIcons = GetIconCount(hModule.Get());
+        if (maxIcons == UINT32_MAX)
+            maxIcons = ::ExtractIconExW(FilePath.c_str(), -1, nullptr, nullptr, 0);
 
         hImageList = ::ImageList_Create((int) iconSize, (int) iconSize, ILC_COLOR32 | ILC_MASK, (int) maxIcons, 0);
 
@@ -39,17 +39,24 @@ HIMAGELIST image_list_factory_t::Create(const std::string & filePath, uint32_t i
 
         for (uint32_t i = 0; i < maxIcons; ++i)
         {
-            HICON hIcon = ::ExtractIconW(THIS_HINSTANCE, FilePath.c_str(), (UINT) i);
+            HICON hIcon = NULL;
 
-            if (hIcon == NULL)
+            const UINT Extracted = ::ExtractIconExW(FilePath.c_str(), (int) i, &hIcon, nullptr, 1);
+
+            if (Extracted != 1 || hIcon == NULL)
+            {
+                if (hIcon != NULL)
+                    ::DestroyIcon(hIcon);
+
                 break; // No more icons available
+            }
 
             const int Index = ::ImageList_ReplaceIcon(hImageList, -1, hIcon);
 
+            ::DestroyIcon(hIcon);
+
             if (Index == -1)
                 break;
-
-            ::DestroyIcon(hIcon);
         }
     }
     else
@@ -65,11 +72,19 @@ HIMAGELIST image_list_factory_t::Create(const std::string & filePath, uint32_t i
 
         HRESULT hr = WIC->Load(FilePath, iconSize, iconSize, &hBitmap);
 
-        if (SUCCEEDED(hr))
-        {
-            (void) ::ImageList_Add(hImageList, hBitmap, NULL);
+        if (SUCCEEDED(hr) && (hBitmap != NULL))
+            ::ImageList_Add(hImageList, hBitmap, NULL);
 
+        if (hBitmap != NULL)
             ::DeleteObject(hBitmap);
+    }
+
+    if (hImageList != NULL)
+    {
+        if (::ImageList_GetImageCount(hImageList) == 0)
+        {
+            ::ImageList_Destroy(hImageList);
+            return NULL;
         }
     }
 

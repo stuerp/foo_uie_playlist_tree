@@ -1,5 +1,5 @@
 
-/** $VER: ImageList.h (2026.12.18) P. Stuer **/
+/** $VER: ImageList.h (2026.12.20) P. Stuer **/
 
 #pragma once
 
@@ -15,6 +15,6 @@ private:
     image_list_factory_t() = default;
 
 public:
-    static HIMAGELIST Create(const std::string & fileName, uint32_t iconSize, uint32_t maxIcons = ~0) noexcept;
+    static HIMAGELIST Create(const std::string & fileName, uint32_t iconSize, uint32_t maxIcons = ~0);
     static uint32_t GetIconCount(HMODULE hModule) noexcept;
 };
