@@ -1,5 +1,5 @@
 
-/** $VER: Resources.h (2026.08.31) P. Stuer **/
+/** $VER: Resources.h (2026.12.20) P. Stuer **/
 
 #pragma once
 
@@ -7,13 +7,13 @@
 #define TOSTRING(x) TOSTRING_IMPL(x)
 
 #define NUM_FILE_MAJOR          1
-#define NUM_FILE_MINOR          5
-#define NUM_FILE_PATCH          2
+#define NUM_FILE_MINOR          6
+#define NUM_FILE_PATCH          0
 #define NUM_FILE_PRERELEASE     0
 
 #define NUM_PRODUCT_MAJOR       1
-#define NUM_PRODUCT_MINOR       5
-#define NUM_PRODUCT_PATCH       2
+#define NUM_PRODUCT_MINOR       6
+#define NUM_PRODUCT_PATCH       0
 #define NUM_PRODUCT_PRERELEASE  0
 
 #define STR_PRERELEASE          "-alpha1"

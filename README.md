@@ -82,8 +82,8 @@ To create the component first build the x86, x64 and/or ARMEC64 configuration.
 
 ## Change Log
 
-v1.5.2.0-alpha1, 2026-12-xx
-- Improved: Optimized the playlist lock code to improve performance of large folder trees.
+v1.6.0.0-alpha1, 2026-12-20
+- Improved: Optimized the playlist lock code to improve performance with large folder trees.
 - Improved: Formatted nodes names are now cached which should improve startup and overall display performance when using a lot of playlists.
 - Improved: The file name of a playlist file (FPL) is used for the newly created playlist when dropping FPL file from Explorer on the tree view. When dropping multiple files only the first file name is used and the content of all the files are added to the playlist.
 - Fixed: The name of the owner of a playlist lock was not added to the Lock menu. (1.5.0.0 regression)

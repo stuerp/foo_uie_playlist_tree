@@ -1,5 +1,5 @@
 
-/** $VER: SharedState.h (2026.08.31) P. Stuer **/
+/** $VER: SharedState.h (2026.12.19) P. Stuer **/
 
 #pragma once
 
@@ -14,7 +14,7 @@
 class shared_state_t
 {
 public:
-    shared_state_t() : _State() { }
+    shared_state_t() = default;
 
     shared_state_t(shared_state_t &&) = delete;
     shared_state_t & operator=(shared_state_t &&) = delete;
@@ -50,5 +50,5 @@ public:
 private:
     std::mutex _Mutex;
 
-    state_t * _State;
+    state_t * _State = nullptr;
 };
