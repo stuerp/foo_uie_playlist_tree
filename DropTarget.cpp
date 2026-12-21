@@ -1,5 +1,5 @@
 
-/** $VER: DropTarget.cpp (2026.07.17) P. Stuer - Implements an OLE2 drop target **/
+/** $VER: DropTarget.cpp (2026.12.21) P. Stuer - Implements an OLE2 drop target **/
 
 #include "pch.h"
 
@@ -12,6 +12,11 @@
 // IUnknown
 STDMETHODIMP drop_target_t::QueryInterface(REFIID riid, void ** ppv) noexcept
 {
+    if (ppv == nullptr)
+        return E_POINTER;
+
+    *ppv = nullptr;
+
     if (riid == IID_IUnknown || riid == IID_IDropTarget)
     {
         *ppv = (IDropTarget *) this;
@@ -20,8 +25,6 @@ STDMETHODIMP drop_target_t::QueryInterface(REFIID riid, void ** ppv) noexcept
 
         return S_OK;
     }
-
-    *ppv = nullptr;
 
     return E_NOINTERFACE;
 }
@@ -44,51 +47,67 @@ STDMETHODIMP_(ULONG) drop_target_t::Release() noexcept
 // IDropTarget
 STDMETHODIMP drop_target_t::DragEnter(IDataObject * dataObject, DWORD keyState, POINTL pt, DWORD * effect) noexcept
 {
+    if (effect == nullptr)
+        return E_POINTER;
+
     POINT Point{ pt.x, pt.y };
 
     *effect = _UIElement->GetDropEffect(keyState, Point);
 
-    (void) _DragDropHelper->DragEnter(_hWnd, dataObject, &Point, *effect);
-
     static_api_ptr_t<playlist_incoming_item_filter>()->process_dropped_files_check_ex(dataObject, effect);
+
+    if (_DragDropHelper != nullptr)
+        (void) _DragDropHelper->DragEnter(_hWnd, dataObject, &Point, *effect);
 
     return S_OK;
 }
 
 STDMETHODIMP drop_target_t::DragOver(DWORD keyState, POINTL pt, DWORD* effect) noexcept
 {
+    if (effect == nullptr)
+        return E_POINTER;
+
     POINT Point{ pt.x, pt.y };
 
     *effect = _UIElement->GetDropEffect(keyState, Point);
 
-    (void) _DragDropHelper->DragOver(&Point, *effect);
+    if (_DragDropHelper != nullptr)
+        (void) _DragDropHelper->DragOver(&Point, *effect);
 
     return S_OK;
 }
 
 STDMETHODIMP drop_target_t::DragLeave() noexcept
 {
-    (void) _DragDropHelper->DragLeave();
+    if (_DragDropHelper != nullptr)
+        (void) _DragDropHelper->DragLeave();
 
     return S_OK;
 }
 
 STDMETHODIMP drop_target_t::Drop(IDataObject * dataObject, DWORD keyState, POINTL pt, DWORD * effect) noexcept
 {
+    if (effect == nullptr)
+        return E_POINTER;
+
     POINT Point{ pt.x, pt.y };
 
     *effect = _UIElement->GetDropEffect(keyState, Point);
 
+    if (_DragDropHelper != nullptr)
+        (void) _DragDropHelper->Drop(dataObject, &Point, *effect);
+
     if (*effect == DROPEFFECT_NONE)
         return S_OK;
 
-    HRESULT hr = _DragDropHelper->Drop(dataObject, &Point, *effect);
-
-    if (!SUCCEEDED(hr))
-        return hr;
-
 #ifdef _DEBUG
-    ExamineDataObject(dataObject);
+    try
+    {
+        ExamineDataObject(dataObject);
+    }
+    catch (...)
+    {
+    }
 #endif
 
     _UIElement->DropFiles(dataObject);
@@ -99,7 +118,7 @@ STDMETHODIMP drop_target_t::Drop(IDataObject * dataObject, DWORD keyState, POINT
 /// <summary>
 /// Examines the formats in a data object.
 /// </summary>
-void drop_target_t::ExamineDataObject(IDataObject * dataObject) const noexcept
+void drop_target_t::ExamineDataObject(IDataObject * dataObject) const
 {
     static const std::unordered_map<int, std::string_view> Formats
     {
@@ -142,7 +161,11 @@ void drop_target_t::ExamineDataObject(IDataObject * dataObject) const noexcept
         {
             FormatName.resize(256);
 
-            if (::GetClipboardFormatNameA(fmt.cfFormat, FormatName.data(), (int) FormatName.size()) == 0)
+            const auto Length = ::GetClipboardFormatNameA(fmt.cfFormat, FormatName.data(), (int) FormatName.size());
+
+            if (Length > 0)
+                FormatName.resize((size_t) Length);
+            else
                 FormatName = "<Unknown format>";
         }
 

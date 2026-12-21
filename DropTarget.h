@@ -1,5 +1,5 @@
 
-/** $VER: DropTarget.h (2026.07.13) P. Stuer - Implements an OLE2 drop target **/
+/** $VER: DropTarget.h (2026.12.21) P. Stuer - Implements an OLE2 drop target **/
 
 #pragma once
 
@@ -26,9 +26,15 @@ public:
             Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to create shell drag/drop helper: 0x%08X", hr);
     }
 
+    drop_target_t(const drop_target_t &) = delete;
+    drop_target_t(drop_target_t &&) = delete;
+
+    drop_target_t & operator=(const drop_target_t &) = delete;
+    drop_target_t & operator=(drop_target_t &&) = delete;
+
     virtual ~drop_target_t() noexcept
     {
-        if (_DragDropHelper)
+        if (_DragDropHelper != nullptr)
         {
             _DragDropHelper->Release();
             _DragDropHelper = nullptr;
@@ -47,12 +53,13 @@ public:
     STDMETHODIMP Drop(IDataObject * dataObject, DWORD keyState, POINTL pt, DWORD * effect) noexcept final;
 
 private:
-    void ExamineDataObject(IDataObject * dataObject) const noexcept;
+    void ExamineDataObject(IDataObject * dataObject) const;
 
 private:
     LONG _ReferenceCount = 1;
 
     HWND _hWnd;
     playlist_uielement_t * _UIElement;
-    IDropTargetHelper * _DragDropHelper; // Allows drop targets to display a drag image while the image is over the target window. Exposed by the Shell's drag-image manager. It is not implemented by applications.
+
+    IDropTargetHelper * _DragDropHelper = nullptr; // Allows drop targets to display a drag image while the image is over the target window. Exposed by the Shell's drag-image manager. It is not implemented by applications.
 };
