@@ -1,5 +1,5 @@
 
-/** $VER: State.cpp (2026.08.31) P. Stuer **/
+/** $VER: State.cpp (2026.12.21) P. Stuer **/
 
 #include "pch.h"
 
@@ -18,7 +18,7 @@ state_t::state_t() noexcept
 /// <summary>
 /// Resets this instance.
 /// </summary>
-void state_t::Reset() noexcept
+void state_t::Reset()
 {
     _TextFormat             = "%node_name%$if(%node_is_folder%,,' ('%node_item_count_locale%')')";
     _ToolTipFormat          = "$if(%node_is_folder%,,$if(%playlist_size_natural%,%playlist_size_natural%$crlf()$if2(%playlist_duration_natural%,', N/A'),'N/A'))";
@@ -45,8 +45,11 @@ void state_t::Reset() noexcept
 /// <summary>
 /// Implements the = operator.
 /// </summary>
-state_t & state_t::operator=(const state_t & other) noexcept
+state_t & state_t::operator=(const state_t & other)
 {
+    if (this == &other)
+        return *this;
+
     _TextFormat             = other._TextFormat;
     _ToolTipFormat          = other._ToolTipFormat;
     _ImageSize              = other._ImageSize;
@@ -54,7 +57,7 @@ state_t & state_t::operator=(const state_t & other) noexcept
     _UseHorizontalScrollbar = other._UseHorizontalScrollbar;
     _ExpandDropTarget       = other._ExpandDropTarget;
 
-    _Images                = other._Images;
+    _Images                 = other._Images;
 
     return *this;
 }
@@ -62,7 +65,7 @@ state_t & state_t::operator=(const state_t & other) noexcept
 /// <summary>
 /// Deserializes this instance from a JSON character array.
 /// </summary>
-void state_t::FromJSON(const char * data, size_t size) noexcept
+void state_t::FromJSON(const char * data, size_t size)
 {
     if ((data == nullptr) || (size == 0))
         return;
@@ -113,7 +116,7 @@ void state_t::FromJSON(const char * data, size_t size) noexcept
 /// <summary>
 /// Serializes this instance to a JSON object.
 /// </summary>
-json state_t::ToJSON() const noexcept
+json state_t::ToJSON() const
 {
     json Object =
     {
@@ -123,21 +126,8 @@ json state_t::ToJSON() const noexcept
         { "toolTip", _ToolTipFormat },
         { "imageSize", _ImageSize },
 
-        json::object_t::value_type
-        (
-            "quickSearch", json::object
-            ({
-                { "visible", _UseQuickSearch },
-            })
-        ),
-
-        json::object_t::value_type
-        (
-            "horizontalScrollbar", json::object
-            ({
-                { "visible", _UseHorizontalScrollbar },
-            })
-        ),
+        { "quickSearch", { { "visible", _UseQuickSearch } } },
+        { "horizontalScrollbar", { { "visible", _UseHorizontalScrollbar } } },
 
         { "expandDropTarget", _ExpandDropTarget },
     };

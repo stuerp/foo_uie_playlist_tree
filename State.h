@@ -1,5 +1,5 @@
 
-/** $VER: State.h (2026.08.14) P. Stuer **/
+/** $VER: State.h (2026.12.21) P. Stuer **/
 
 #pragma once
 
@@ -40,14 +40,14 @@ class state_t
 public:
     state_t() noexcept;
 
-    state_t & operator=(const state_t & other) noexcept;
+    state_t & operator=(const state_t & other);
 
-    virtual ~state_t() = default;
+    ~state_t() = default;
 
-    void Reset() noexcept;
+    void Reset();
 
-    void FromJSON(const char * data, size_t size) noexcept;
-    json ToJSON() const noexcept;
+    void FromJSON(const char * data, size_t size);
+    json ToJSON() const;
 
 public:
     std::string _TextFormat;
