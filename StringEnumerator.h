@@ -1,5 +1,5 @@
 
-/** $VER: StringEnumerator.h (2026.12.18) P. Stuer - Implements an IEnumString enumerator for AutoComplete **/
+/** $VER: StringEnumerator.h (2026.12.21) P. Stuer - Implements an IEnumString enumerator for AutoComplete **/
 
 #pragma once
 
@@ -17,19 +17,24 @@ class string_enumerator_t : public IEnumString
 public:
     string_enumerator_t() = default;
 
+    string_enumerator_t(const string_enumerator_t &) = delete;
+    string_enumerator_t & operator=(const string_enumerator_t &) = delete;
+
     virtual ~string_enumerator_t() = default;
 
     void Clear() noexcept
     {
         _Items.clear();
+        _FilteredItems.clear();
+        _Index = 0;
     }
 
-    void AddItem(const std::wstring & item) noexcept
+    void AddItem(const std::wstring & item)
     {
         _Items.push_back(item);
     }
 
-    void FilterItems(const std::wstring & text) noexcept;
+    void FilterItems(const std::wstring & text);
 
     // IUnknown
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void ** ppv) noexcept final;
@@ -40,7 +45,7 @@ public:
     HRESULT STDMETHODCALLTYPE Next(ULONG itemCount, LPOLESTR * items, ULONG * fetchCount) noexcept final;
     HRESULT STDMETHODCALLTYPE Skip(ULONG itemCount) noexcept final;
     HRESULT STDMETHODCALLTYPE Reset() noexcept final;
-    HRESULT STDMETHODCALLTYPE Clone(IEnumString ** other) noexcept final;
+    HRESULT STDMETHODCALLTYPE Clone(IEnumString ** other) final;
 
 private:
     static LPOLESTR CreateOLEString(const std::wstring & s) noexcept;

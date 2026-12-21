@@ -1,5 +1,5 @@
 
-/** $VER: StringEnumerator.cpp (2026.08.14) P. Stuer - Implements an IEnumString enumerator for AutoComplete **/
+/** $VER: StringEnumerator.cpp (2026.12.21) P. Stuer - Implements an IEnumString enumerator for AutoComplete **/
 
 #include "pch.h"
 
@@ -15,6 +15,11 @@
 /// </summary>
 HRESULT STDMETHODCALLTYPE string_enumerator_t::QueryInterface(REFIID riid, void ** ppv) noexcept
 {
+    if (ppv == nullptr)
+        return E_POINTER;
+
+    *ppv = nullptr;
+
     if (riid == IID_IUnknown || riid == IID_IEnumString)
     {
         *ppv = (IEnumString *) this;
@@ -23,8 +28,6 @@ HRESULT STDMETHODCALLTYPE string_enumerator_t::QueryInterface(REFIID riid, void 
 
         return S_OK;
     }
-
-    *ppv = nullptr;
 
     return E_NOINTERFACE;
 }
@@ -83,9 +86,12 @@ HRESULT STDMETHODCALLTYPE string_enumerator_t::Next(ULONG itemCount, LPOLESTR * 
 /// </summary>
 HRESULT STDMETHODCALLTYPE string_enumerator_t::Skip(ULONG itemCount) noexcept
 {
-    _Index = std::min(_Index + itemCount, (ULONG) _Items.size());
+    const auto Remaining = _FilteredItems.size() - _Index;
+    const auto Skipped   = std::min<size_t>(itemCount, Remaining);
 
-    return (_Index < _Items.size()) ? S_OK : S_FALSE;
+    _Index += (ULONG) Skipped;
+
+    return (Skipped == itemCount) ? S_OK : S_FALSE;
 }
 
 /// <summary>
@@ -101,7 +107,7 @@ HRESULT STDMETHODCALLTYPE string_enumerator_t::Reset() noexcept
 /// <summary>
 /// Creates a new enumerator that contains the same enumeration state as the current one.
 /// </summary>
-HRESULT STDMETHODCALLTYPE string_enumerator_t::Clone(IEnumString ** other) noexcept
+HRESULT STDMETHODCALLTYPE string_enumerator_t::Clone(IEnumString ** other)
 {
     if (other == nullptr)
         return E_POINTER;
@@ -111,8 +117,9 @@ HRESULT STDMETHODCALLTYPE string_enumerator_t::Clone(IEnumString ** other) noexc
     if (p == nullptr)
         return E_OUTOFMEMORY;
 
-    p->_Items = _Items;
-    p->_Index = _Index;
+    p->_Items         = _Items;
+    p->_FilteredItems = _FilteredItems;
+    p->_Index         = _Index;
 
     *other = p;
 
@@ -139,7 +146,7 @@ LPOLESTR string_enumerator_t::CreateOLEString(const std::wstring & s) noexcept
 /// <summary>
 /// Filters the items and retains those that contain the specified text.
 /// </summary>
-void string_enumerator_t::FilterItems(const std::wstring & text) noexcept
+void string_enumerator_t::FilterItems(const std::wstring & text)
 {
     _Index = 0;
 
@@ -158,5 +165,5 @@ void string_enumerator_t::FilterItems(const std::wstring & text) noexcept
             _FilteredItems.push_back(Item);
     }
 
-    std::sort(_FilteredItems.begin(), _FilteredItems.end(), [](const std::wstring & x, const std::wstring & y) { return x < y; });
+    std::sort(_FilteredItems.begin(), _FilteredItems.end(), [](const std::wstring & x, const std::wstring & y) { return ::CompareStringOrdinal(x.c_str(), -1, y.c_str(), -1, TRUE) == CSTR_LESS_THAN; });
 }

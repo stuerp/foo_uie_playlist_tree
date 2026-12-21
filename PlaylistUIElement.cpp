@@ -1,5 +1,5 @@
 
-/** $VER: PlaylistsUIElement.cpp (2026.12.20) P. Stuer **/
+/** $VER: PlaylistsUIElement.cpp (2026.12.21) P. Stuer **/
 
 #include "pch.h"
 
@@ -558,15 +558,13 @@ void playlist_uielement_t::OnEditChange(UINT notifyCode, int id, CWindow wnd)
     if (_EditBox.GetWindowTextW(Text, _countof(Text)) == 0)
         return;
 
-    const auto hSelectedItem = _TreeView.SelectItem(msc::WideToUTF8(Text));
-
-    if (hSelectedItem == NULL)
-        return;
+    (void) _TreeView.SelectItem(msc::WideToUTF8(Text));
 
     _StringEnumerator->FilterItems(Text);
 
     if (_ACDropDown)
         _ACDropDown->ResetEnumerator();
+
 }
 
 /// <summary>
