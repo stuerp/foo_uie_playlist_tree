@@ -1,5 +1,5 @@
 
-/** $VER: TreeView.h (2026.12.18) P. Stuer **/
+/** $VER: TreeView.h (2026.12.21) P. Stuer **/
 
 #pragma once
 
@@ -35,6 +35,8 @@ public:
     {
         return _hTreeView;
     }
+
+    bool Clear() noexcept;
 
     HTREEITEM AddItem(HTREEITEM hParent, HTREEITEM hInsertAfter, UINT state, const void * data) const noexcept;
 

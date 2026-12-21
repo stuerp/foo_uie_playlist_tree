@@ -26,8 +26,9 @@ public:
     playlist_uielement_t();
 
     playlist_uielement_t(const playlist_uielement_t &) = delete;
-    playlist_uielement_t & operator=(const playlist_uielement_t &) = delete;
     playlist_uielement_t(playlist_uielement_t &&) = delete;
+
+    playlist_uielement_t & operator=(const playlist_uielement_t &) = delete;
     playlist_uielement_t & operator=(playlist_uielement_t &&) = delete;
 
     virtual ~playlist_uielement_t();
@@ -177,15 +178,17 @@ private:
 
     #pragma region folder_callback_t
 
-	void OnFolderCreated(const GUID & id, const std::string & name) noexcept override;
-	void OnFolderRemoving(const GUID & id) noexcept override;
-	void OnFolderRemoved(const GUID & id) noexcept override;
-	void OnFolderRenamed(const GUID & id, const std::string & oldName, const std::string & newName) noexcept override;
+    void OnFolderCreated(const GUID & id, const std::string & name) noexcept override;
+    void OnFolderRemoving(const GUID & id) noexcept override;
+    void OnFolderRemoved(const GUID & id) noexcept override;
+    void OnFolderRenamed(const GUID & id, const std::string & oldName, const std::string & newName) noexcept override;
 
     #pragma endregion
 
     void FromJSON(json object) noexcept;
     void FromJSON(json object, const GUID & parentId) noexcept;
+
+    json::array_t ToJSON() const noexcept;
 
     void SelectPlaylist(size_t playlistIndex) const noexcept;
 

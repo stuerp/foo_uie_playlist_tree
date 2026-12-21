@@ -1,5 +1,5 @@
 
-/** $VER: TreeView.cpp (2026.08.14) P. Stuer **/
+/** $VER: TreeView.cpp (2026.12.21) P. Stuer **/
 
 #include "pch.h"
 
@@ -23,6 +23,8 @@ bool tree_view_t::Create(HWND hWndParent, size_t id) noexcept
     if (_hTreeView == NULL)
         return false;
 
+    _IsAttached = false;
+
     return true;
 }
 
@@ -34,7 +36,9 @@ void tree_view_t::Destroy() noexcept
     if (_hTreeView == NULL)
         return;
 
-    ::DestroyWindow(_hTreeView);
+    if (!_IsAttached)
+        ::DestroyWindow(_hTreeView);
+
     _hTreeView = NULL;
 }
 
@@ -48,7 +52,15 @@ void tree_view_t::Attach(HWND hTreeView) noexcept
     _hTreeView = hTreeView;
     _Id = (size_t) ::GetWindowLongPtrW(_hTreeView, GWLP_ID);
 
-    _IsAttached = false;
+    _IsAttached = true;
+}
+
+/// <summary>
+/// Removes all items from the treeview.
+/// </summary>
+bool tree_view_t::Clear() noexcept
+{
+    return (bool) TreeView_DeleteAllItems(_hTreeView);
 }
 
 /// <summary>
@@ -290,7 +302,7 @@ bool tree_view_t::GetText(HTREEITEM hItem, std::wstring & text) const noexcept
     {
         .mask       = TVIF_TEXT,
         .hItem      = hItem,
-        .pszText    = (LPWSTR) text.c_str(),
+        .pszText    = (LPWSTR) text.data(),
         .cchTextMax = (int) text.size(),
     };
 
@@ -398,11 +410,21 @@ void tree_view_t::BeginDrag(const NMTREEVIEWW * nmtv) noexcept
 
     // Begin the drag operation.
     if (!::ImageList_BeginDrag(_hDragImageList, 0, dx, dy))
+    {
+        ::ImageList_Destroy(_hDragImageList);
+        _hDragImageList = NULL;
+
         return;
+    }
 
     // Lock the tree view.
     if (!::ImageList_DragEnter(_hTreeView, nmtv->ptDrag.x, nmtv->ptDrag.y))
+    {
+        ::ImageList_Destroy(_hDragImageList);
+        _hDragImageList = NULL;
+
         return;
+    }
 
 //  ::ShowCursor(FALSE);
     ::SetCapture(::GetParent(_hTreeView));
@@ -514,7 +536,7 @@ void tree_view_t::EndDrag(bool isDragCancelled) noexcept
     // Remove the insertion marker.
     TreeView_SetInsertMark(_hTreeView, NULL, FALSE);
 
-    // Move the item and its children. If hDropTarget is NULL the node gets added to the end of the tree.
+    // Move the item and its children. If hDropTarget is NULL the node drop is ignored.
     if (((_hDropTarget == NULL) || ((_hDropTarget != NULL) && (_hDropTarget != _hDragSource) && AllowDrop(_DropZone))) && !isDragCancelled)
     {
         MoveItem(_hDropTarget, _hDragSource, _DropZone);

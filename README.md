@@ -84,6 +84,7 @@ To create the component first build the x86, x64 and/or ARMEC64 configuration.
 
 v1.6.0.0-alpha2, 2026-12-xx
 
+- New: Added *Import* and *Export* context menu items to import or export the contents of the treeview from or to a file.
 - Fixed: Work-around to use foobar2000 shortcut keys again in ColumnsUI.
 - Fixed: A couple of edge cases in the Preferences dialog that could result into a crash.
 

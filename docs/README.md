@@ -127,25 +127,68 @@ Sorts the contents of the highlighed folder or the siblings of the selected play
 
 Opens the foobar2000 preferences dialog with the component page selected.
 
-### Save playlist...
+### Save playlist
 
 Saves the playlist the mouse pointer is hovering over.
 
-### Save all playlists...
+### Save all playlists
 
 Saves all the playlists.
 
-### Load playlist...
+### Load playlist
 
 Loads a playlist.
 
-### Autoplaylist...
+### Autoplaylist
 
 This menu item allows you to call up a dialog to edit an autoplaylist.
 
 > [!Note]
 > This menu item only appears when the highlighted playlist is an autoplaylist.
 > You can specify an icon image to recognize autoplaylists.
+
+### Import
+
+This menu items allows you to import the contents of the treeview from a file.
+
+### Export
+
+This menu items allows you to export the contents of the treeview to a file.
+
+The content of the file has the JSON format.
+
+``` JSON
+{
+    "schemaVersion": 1,
+    "nodes": [
+        {
+            "id": "{00000000-0000-0000-0000-000000000000}",
+            "name": "Folder Name",
+            "isFolder": true,
+            "isExpanded": true,
+            "isFrozen": false,
+            "filterMask": 0,
+            "nodes": [
+                {
+                    "id": "{00000000-0000-0000-0000-000000000000}",
+                    "name": "Playlist Name",
+                    "isFolder": false,
+                    "filterMask": 0
+                },
+            ]
+        },
+    ]
+}
+```
+
+| Value        | Description                                               |
+| ------------ | --------------------------------------------------------- |
+| `id`         | Unique GUID that identified the folder                    |
+| `name`       | The name of the folder                                    |
+| `isFolder`   | Should be `true` for a folder                             |
+| `isFrozen`   | Should be `true` if the folder is frozen                  |
+| `filterMask` | Should be `0`. Only modify this value using the component |
+| `nodes`      | Array that contains the nested folders or playlists       |
 
 ### Restore Submenu
 

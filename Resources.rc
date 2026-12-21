@@ -1,5 +1,5 @@
 
-/** $VER: Resources.rc (2026.08.13) P. Stuer **/
+/** $VER: Resources.rc (2026.12.21) P. Stuer **/
 
 #include "Resources.h"
 
@@ -85,5 +85,10 @@ IDM_CONTEXT_MENU menu
         menuitem "Save all playlists...",   IDM_SAVE_ALL
         menuitem "Save playlist...",        IDM_SAVE
         menuitem "Load playlist...",        IDM_LOAD
+
+        menuitem separator
+
+        menuitem "Import...",               IDM_IMPORT
+        menuitem "Export...",               IDM_EXPORT
     }
 }

@@ -59,7 +59,7 @@ public:
 
     std::vector<image_t> _Images;
 
-    const uint32_t _SchemaVersion = 1; // v0.1.0.0
+    static const uint32_t CurrentSchemaVersion = 1; // v0.1.0.0
 
     /* Not serialized */
     json _Object;

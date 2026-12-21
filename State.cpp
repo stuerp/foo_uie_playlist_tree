@@ -72,6 +72,11 @@ void state_t::FromJSON(const char * data, size_t size)
 
     const json Object = json::parse(data, data + size, nullptr, true);
 
+    const uint32_t SchemaVersion = Object.value("schemaVersion", 0u);
+
+    if (SchemaVersion == 0)
+        return;
+
     _TextFormat    = Object.value("nameFormat", _TextFormat).c_str();
     _ToolTipFormat = Object.value("toolTip",    _ToolTipFormat).c_str();
     _ImageSize     = Object.value("imageSize",  _ImageSize);
@@ -120,7 +125,7 @@ json state_t::ToJSON() const
 {
     json Object =
     {
-        { "schemaVersion", _SchemaVersion },
+        { "schemaVersion", CurrentSchemaVersion },
 
         { "nameFormat", _TextFormat },
         { "toolTip", _ToolTipFormat },
