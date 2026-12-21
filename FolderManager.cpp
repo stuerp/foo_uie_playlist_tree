@@ -1,5 +1,5 @@
 
-/** $VER: FolderManager.cpp (2026.08.02) P. Stuer **/
+/** $VER: FolderManager.cpp (2026.12.21) P. Stuer **/
 
 #include "pch.h"
 
@@ -14,7 +14,7 @@ const GUID folder_manager_t::class_guid = { 0x5746f1d2, 0xec43, 0x4cc6, { 0x8e, 
 
 struct GUIDLess
 {
-    bool operator()(const GUID & l, const GUID & r) const
+    bool operator()(const GUID & l, const GUID & r) const noexcept
     {
         return std::memcmp(&l, &r, sizeof(GUID)) < 0;
     }
@@ -40,17 +40,21 @@ public:
     /// </summary>
     HRESULT CreateFolder() noexcept final
     {
-        // Create the new Folder item.
-        std::string Name("New Folder");
-
         GUID Id;
 
         HRESULT hr = ::CoCreateGuid(&Id);
 
-        if (!SUCCEEDED(hr))
+        if (FAILED(hr))
             return hr;
 
-        return CreateFolder(Id, Name);
+        try
+        {
+            return CreateFolder(Id, "New Folder");
+        }
+        catch (const std::bad_alloc &)
+        {
+            return E_OUTOFMEMORY;
+        }
     }
 
     /// <summary>
@@ -58,12 +62,26 @@ public:
     /// </summary>
     HRESULT CreateFolder(const GUID & id, const std::string & name) noexcept final
     {
-        _Items.try_emplace(id, folder_t(name));
+        try
+        {
+            const auto Result = _Items.try_emplace(id, name);
 
-        for (auto Callback : _Callbacks)
-            Callback->OnFolderCreated(id, name);
+            if (!Result.second)
+                return HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS);
 
-        return S_OK;
+            for (auto Callback : _Callbacks)
+                Callback->OnFolderCreated(id, name);
+
+            return S_OK;
+        }
+        catch (const std::bad_alloc &)
+        {
+            return E_OUTOFMEMORY;
+        }
+        catch (...)
+        {
+            return E_FAIL;
+        }
     }
 
     /// <summary>
@@ -80,9 +98,16 @@ public:
             return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
         }
 
-        name = Iter->second.Name;
+        try
+        {
+            name = Iter->second.Name;
 
-        return S_OK;
+            return S_OK;
+        }
+        catch (const std::bad_alloc &)
+        {
+            return E_OUTOFMEMORY;
+        }
     }
 
     /// <summary>
@@ -95,14 +120,24 @@ public:
         if (Iter == _Items.end())
             return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
 
-        const std::string OldName = Iter->second.Name;
+        if (Iter->second.Name == newName)
+            return S_FALSE;
 
-        Iter->second.Name = newName;
+        try
+        {
+            const std::string OldName = Iter->second.Name;
 
-        for (auto Callback : _Callbacks)
-            Callback->OnFolderRenamed(id, OldName, newName);
+            Iter->second.Name = newName;
 
-        return S_OK;
+            for (auto Callback : _Callbacks)
+                Callback->OnFolderRenamed(id, OldName, newName);
+
+            return S_OK;
+        }
+        catch (const std::bad_alloc &)
+        {
+            return E_OUTOFMEMORY;
+        }
     }
 
     /// <summary>
@@ -110,6 +145,11 @@ public:
     /// </summary>
     HRESULT RemoveFolder(const GUID & id) noexcept final
     {
+        auto Iter = _Items.find(id);
+
+        if (Iter == _Items.end())
+            return HRESULT_FROM_WIN32(ERROR_NOT_FOUND);
+
         for (auto Callback : _Callbacks)
             Callback->OnFolderRemoving(id);
 
@@ -136,9 +176,21 @@ public:
     /// </summary>
     HRESULT RegisterCallback(folder_manager_callback_t * callback) noexcept final
     {
-        _Callbacks.insert(callback);
+        if (callback == nullptr)
+            return E_POINTER;
 
-        return S_OK;
+        try
+        {
+            return _Callbacks.insert(callback).second ? S_OK : S_FALSE;
+        }
+        catch (const std::bad_alloc &)
+        {
+            return E_OUTOFMEMORY;
+        }
+        catch (...)
+        {
+            return E_FAIL;
+        }
     }
 
     /// <summary>
@@ -146,9 +198,10 @@ public:
     /// </summary>
     HRESULT UnregisterCallback(folder_manager_callback_t * callback) noexcept final
     {
-        _Callbacks.erase(callback);
+        if (callback == nullptr)
+            return E_POINTER;
 
-        return S_OK;
+        return (_Callbacks.erase(callback) != 0) ? S_OK : S_FALSE;
     }
 
 private:

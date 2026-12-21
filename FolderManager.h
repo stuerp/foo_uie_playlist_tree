@@ -1,5 +1,5 @@
 
-/** $VER: FolderManager.h (2026.12.18) P. Stuer **/
+/** $VER: FolderManager.h (2026.12.21) P. Stuer **/
 
 #pragma once
 
@@ -42,14 +42,12 @@ public:
 };
 
 /// <summary>
-/// Represents a folder that contains playlists.
+/// Represents a virtual folder.
 /// </summary>
 class folder_t
 {
 public:
-    folder_t(const std::string & name) : Name(name)
-    {
-    }
+    folder_t(const std::string & name) : Name(name) { }
 
     std::string Name;
 };
