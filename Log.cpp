@@ -10,14 +10,15 @@
 class NullLog : public ILog
 {
 public:
-    NullLog() noexcept { };
+    NullLog() = default;
 
     NullLog(const NullLog &) = delete;
     NullLog(const NullLog &&) = delete;
+
     NullLog & operator=(const NullLog &) = delete;
     NullLog & operator=(NullLog &&) = delete;
 
-    virtual ~NullLog() final { };
+    virtual ~NullLog() final = default;
 
     ILog & SetLevel(LogLevel level) noexcept override final { return *this; }
     LogLevel GetLevel() const noexcept override final { return LogLevel::Never; }
@@ -45,10 +46,11 @@ public:
 
     log_impl_t(const log_impl_t &) = delete;
     log_impl_t(const log_impl_t &&) = delete;
+
     log_impl_t & operator=(const log_impl_t &) = delete;
     log_impl_t & operator=(log_impl_t &&) = delete;
 
-    virtual ~log_impl_t() noexcept { };
+    virtual ~log_impl_t() final = default;
 
     ILog & SetLevel(LogLevel level) noexcept override final
     {

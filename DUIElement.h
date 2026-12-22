@@ -17,8 +17,9 @@ public:
     dui_element_t(ui_element_config::ptr data, ui_element_instance_callback::ptr callback);
 
     dui_element_t(const dui_element_t &) = delete;
-    dui_element_t & operator=(const dui_element_t &) = delete;
     dui_element_t(dui_element_t &&) = delete;
+
+    dui_element_t & operator=(const dui_element_t &) = delete;
     dui_element_t & operator=(dui_element_t &&) = delete;
 
     virtual ~dui_element_t() = default;

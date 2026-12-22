@@ -1,5 +1,5 @@
 
-/** $VER: TreeViewSubClass.h (2026.08.13) P. Stuer **/
+/** $VER: TreeViewSubClass.h (2026.12.22) P. Stuer **/
 
 #pragma once
 
@@ -16,7 +16,7 @@
 class treeview_subclass_t
 {
 public:
-    treeview_subclass_t() : _OldWndProc(nullptr) { }
+    treeview_subclass_t() = default;
 
     /// <summary>
     /// Attaches an existing tree view control.
@@ -77,5 +77,5 @@ private:
     }
 
 private:
-    WNDPROC _OldWndProc;
+    WNDPROC _OldWndProc = nullptr;
 };

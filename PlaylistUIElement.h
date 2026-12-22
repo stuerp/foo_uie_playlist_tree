@@ -203,7 +203,6 @@ private:
     LONG CalculateEditHeight(HWND hWnd, HFONT hFont) noexcept;
 
     HRESULT AttachAutoComplete(HWND hWnd) noexcept;
-//  HRESULT AttachFuzzyAutoComplete(HWND hWnd) noexcept;
     void ResetAutoComplete() noexcept;
 
 protected:
@@ -242,8 +241,9 @@ public:
     incoming_item_filter_callback_t(size_t playlistIndex, bool selectDroppedItems) : _PlaylistIndex(playlistIndex), _SelectDroppedItems(selectDroppedItems) { }
 
     incoming_item_filter_callback_t(const incoming_item_filter_callback_t &) = delete;
-    incoming_item_filter_callback_t & operator=(const incoming_item_filter_callback_t &) = delete;
     incoming_item_filter_callback_t(incoming_item_filter_callback_t &&) = delete;
+
+    incoming_item_filter_callback_t & operator=(const incoming_item_filter_callback_t &) = delete;
     incoming_item_filter_callback_t & operator=(incoming_item_filter_callback_t &&) = delete;
 
     virtual ~incoming_item_filter_callback_t() = default;
