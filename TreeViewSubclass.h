@@ -7,8 +7,11 @@
 
 #include <SDKDDKVer.h>
 #include <Windows.h>
+#include <CommCtrl.h>
 
-#define NM_MCLICK   ((0U-9999U))
+#include <algorithm>
+
+#define NM_MCLICK ((0U-9999U))
 
 /// <summary>
 /// Subclasses a TreeView control.
@@ -18,17 +21,35 @@ class treeview_subclass_t
 public:
     treeview_subclass_t() = default;
 
+    treeview_subclass_t(const treeview_subclass_t &) = delete;
+    treeview_subclass_t(treeview_subclass_t &&) = delete;
+
+    treeview_subclass_t & operator=(const treeview_subclass_t &) = delete;
+    treeview_subclass_t & operator=(treeview_subclass_t &&) = delete;
+
+    ~treeview_subclass_t()
+    {
+        Detach(_hWnd);
+    }
+
     /// <summary>
     /// Attaches an existing tree view control.
     /// </summary>
     void Attach(HWND hWnd)
     {
+        if (hWnd == _hWnd)
+            return;
+
+        Detach(_hWnd);
+
         if (hWnd == NULL)
             return;
 
-        ::SetWindowLongPtrW(hWnd, GWLP_USERDATA, (LONG_PTR) this);
+        if (!::SetWindowSubclass(hWnd, &treeview_subclass_t::WndProc, (UINT_PTR) this, (DWORD_PTR) this))
+            return;
 
-        _OldWndProc = (WNDPROC) ::SetWindowLongPtrW(hWnd, GWLP_WNDPROC, (LONG_PTR) &treeview_subclass_t::WndProc);
+        _hWnd = hWnd;
+        _WheelDelta = 0;
     }
 
     /// <summary>
@@ -36,24 +57,72 @@ public:
     /// </summary>
     void Detach(HWND hWnd)
     {
-        if (hWnd == NULL)
+        if ((hWnd == NULL) || (hWnd != _hWnd))
             return;
 
-        (WNDPROC) ::SetWindowLongPtrW(hWnd, GWLP_WNDPROC, (LONG_PTR) _OldWndProc);
+        ::RemoveWindowSubclass(hWnd, &treeview_subclass_t::WndProc, (UINT_PTR) this);
 
-        ::SetWindowLongPtrW(hWnd, GWLP_USERDATA, (LONG_PTR) nullptr);
+        _hWnd = NULL;
+        _WheelDelta = 0;
     }
 
 private:
     /// <summary>
     /// Handles Windows messages.
     /// </summary>
-    static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
+    static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR idSubclass, DWORD_PTR refData)
     {
-        const auto This = (treeview_subclass_t *) ::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
+        const auto This = (treeview_subclass_t *) refData;
 
-        if ((This == nullptr) || (This->_OldWndProc == nullptr))
-            return ::DefWindowProcW(hWnd, msg, wParam, lParam);
+        // Shift + mouse wheel scrolls horizontally; ordinary wheel scrolling is unchanged.
+        if (msg == WM_MOUSEWHEEL)
+        {
+            if ((GET_KEYSTATE_WPARAM(wParam) & MK_SHIFT) != 0)
+            {
+                SCROLLINFO si =
+                {
+                    .cbSize = sizeof(si),
+                    .fMask  = SIF_RANGE | SIF_PAGE | SIF_POS
+                };
+
+                if (::GetScrollInfo(hWnd, SB_HORZ, &si) && (si.nPage != 0) && (si.nMax - std::max((int) si.nPage - 1, 0) > si.nMin))
+                {
+                    // Respect the system-configured mouse wheel scrolling speed.
+                    UINT ScrollLines = 3;
+
+                    ::SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, &ScrollLines, 0);
+
+                    This->_WheelDelta += GET_WHEEL_DELTA_WPARAM(wParam);
+
+                    while (This->_WheelDelta >= WHEEL_DELTA)
+                    {
+                        if (ScrollLines == WHEEL_PAGESCROLL)
+                            ::SendMessageW(hWnd, WM_HSCROLL, MAKEWPARAM(SB_PAGELEFT, 0), 0);
+                        else
+                        for (UINT i = 0; i < ScrollLines; ++i)
+                            ::SendMessageW(hWnd, WM_HSCROLL, MAKEWPARAM(SB_LINELEFT, 0), 0);
+
+                        This->_WheelDelta -= WHEEL_DELTA;
+                    }
+
+                    while (This->_WheelDelta <= -WHEEL_DELTA)
+                    {
+                        if (ScrollLines == WHEEL_PAGESCROLL)
+                            ::SendMessageW(hWnd, WM_HSCROLL, MAKEWPARAM(SB_PAGERIGHT, 0), 0);
+                        else
+                        for (UINT i = 0; i < ScrollLines; ++i)
+                            ::SendMessageW(hWnd, WM_HSCROLL, MAKEWPARAM(SB_LINERIGHT, 0), 0);
+
+                        This->_WheelDelta += WHEEL_DELTA;
+                    }
+
+                    return 0;
+                }
+            }
+
+            This->_WheelDelta = 0;
+        }
+        else
 
         // Send a middle mouse button click notification.
         if (msg == WM_MBUTTONUP)
@@ -69,13 +138,20 @@ private:
 
             return 0;
         }
+        else
 
         if (msg == WM_NCDESTROY)
-            This->Detach(hWnd);
+        {
+            // Remove the subclass before the window is destroyed.
+            ::RemoveWindowSubclass(hWnd, &treeview_subclass_t::WndProc, idSubclass);
 
-        return ::CallWindowProcW(This->_OldWndProc, hWnd, msg, wParam, lParam);
+            This->_hWnd = NULL;
+            This->_WheelDelta = 0;
+        }
+        return ::DefSubclassProc(hWnd, msg, wParam, lParam);
     }
 
 private:
-    WNDPROC _OldWndProc = nullptr;
+    HWND _hWnd = NULL;
+    int _WheelDelta = 0;
 };
