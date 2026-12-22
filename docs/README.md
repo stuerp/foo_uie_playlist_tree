@@ -33,7 +33,7 @@ It attempts to recreate the functionality of [foo_plorg](https://wiki.hydrogenau
 ### System Requirements
 
 - [foobar2000](https://www.foobar2000.org/download) v2.0 or later (Intel 32-bit/64-bit and ARM64EC version). ![foobar2000](https://www.foobar2000.org/button-small.png)
-- Tested on Microsoft Windows 10 and later.
+- Tested on Microsoft Windows 11.
 
 ### Download foo_uie_playlist_tree
 
@@ -80,6 +80,14 @@ The text box has an Auto Complete feature that contains all the nodes names of t
 
 > [!Note]
 > Press the `Escape` key to close the drop down.
+
+### Track Context Menu
+
+The context menu of a track in a playlist or in the media library contains a new submenu called *Playlists*. It contains the names of a all the playlists that contain the selected track.
+
+Selecting a playlist menu item will select the corresponding playlist node in the treeview and will select the track in the playlist.
+
+When the track does not belong to any playlist the menu will contain a disabled menuitem *(None)*.
 
 ---
 

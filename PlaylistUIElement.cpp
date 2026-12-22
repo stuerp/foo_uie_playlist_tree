@@ -1776,12 +1776,32 @@ void playlist_uielement_t::SelectPlaylist(size_t index) const noexcept
 }
 
 /// <summary>
-/// Selects the specified playlist node in the tree view.
+/// Selects the specified playlist node in the tree view and the specified track in the playlist.
 /// </summary>
-bool playlist_uielement_t::NavigateToPlaylist(const GUID & id) noexcept
+bool playlist_uielement_t::SelectTrackInPlaylist(const GUID & id, size_t trackIndex) noexcept
 {
+    const size_t PlaylistIndex = _PlaylistManager->find_playlist_by_guid(id);
+
+    if (PlaylistIndex == SIZE_MAX)
+        return false;
+
     if (!_TreeView.SelectItem(id))
         return false;
+
+    _PlaylistManager->set_active_playlist(PlaylistIndex);
+
+    if (trackIndex != SIZE_MAX)
+    {
+        const size_t TrackCount = _PlaylistManager->playlist_get_item_count(PlaylistIndex);
+
+        if (trackIndex >= TrackCount)
+            return false;
+
+        _PlaylistManager->playlist_clear_selection(PlaylistIndex);
+        _PlaylistManager->playlist_set_selection(PlaylistIndex, bit_array_one(trackIndex), bit_array_true());
+        _PlaylistManager->playlist_set_focus_item(PlaylistIndex, trackIndex);
+        _PlaylistManager->playlist_ensure_visible(PlaylistIndex, trackIndex);
+    }
 
     return true;
 }

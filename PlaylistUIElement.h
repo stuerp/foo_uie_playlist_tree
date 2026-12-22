@@ -37,7 +37,7 @@ public:
     void DropFiles(IDataObject * dataObject) noexcept;
 
     void Refresh() noexcept;
-    bool NavigateToPlaylist(const GUID & id) noexcept;
+    bool SelectTrackInPlaylist(const GUID & id, size_t trackIndex) noexcept;
 
     void OnColorsChanged() noexcept override;
     void OnFontsChanged() noexcept override;

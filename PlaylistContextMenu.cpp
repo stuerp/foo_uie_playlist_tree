@@ -18,6 +18,7 @@ namespace
     {
         GUID Id;
         std::string Name;
+        size_t TrackIndex;
     };
 
     /// <summary>
@@ -42,18 +43,19 @@ namespace
 
             PlaylistManager->playlist_get_all_items(Index, Items);
 
-            bool FoundTrack = false;
+            size_t TrackIndex = SIZE_MAX;
 
             for (size_t i = 0; i < Items.get_count(); ++i)
             {
                 if (Items[i] == Track)
                 {
-                    FoundTrack = true;
+                    TrackIndex = i;
+
                     break;
                 }
             }
 
-            if (!FoundTrack)
+            if (TrackIndex == SIZE_MAX)
                 continue;
 
             pfc::string Name;
@@ -61,7 +63,7 @@ namespace
             if (!PlaylistManager->playlist_get_name(Index, Name))
                 continue;
 
-            Playlists.push_back({ PlaylistManager->playlist_get_guid(Index), Name.c_str() });
+            Playlists.push_back({ PlaylistManager->playlist_get_guid(Index), Name.c_str(), TrackIndex });
         }
 
         return Playlists;
@@ -70,21 +72,21 @@ namespace
     /// <summary>
     /// Selects the specified playlist in the tree view.
     /// </summary>
-    static void SelectPlaylist(const GUID & id)
+    static void SelectTrackInPlaylist(const GUID & id, size_t trackIndex)
     {
         auto UIElement = _UIElementTracker.GetCurrent();
 
         if (UIElement != nullptr)
-            UIElement->NavigateToPlaylist(id);
+            UIElement->SelectTrackInPlaylist(id, trackIndex);
     }
 
     /// <summary>
-    /// Implements a playlist submenu item.
+    /// Implements a playlist menu item.
     /// </summary>
     class playlist_menu_item_t : public contextmenu_item_node_leaf
     {
     public:
-        playlist_menu_item_t(const GUID & id, const std::string & name) : _Id(id), _Name(name) { }
+        playlist_menu_item_t(const GUID & id, const std::string & name, size_t trackIndex) : _Id(id), _Name(name), _TrackIndex(trackIndex) { }
 
         virtual ~playlist_menu_item_t() = default;
 
@@ -122,7 +124,7 @@ namespace
         /// </summary>
         void execute(metadb_handle_list_cref tracks, const GUID & caller) override
         {
-            SelectPlaylist(_Id);
+            SelectTrackInPlaylist(_Id, _TrackIndex);
         }
 
         /// <summary>
@@ -136,6 +138,58 @@ namespace
     private:
         GUID _Id;
         std::string _Name;
+        size_t _TrackIndex;
+    };
+
+    /// <summary>
+    /// Implements a disabled placeholder menu item.
+    /// </summary>
+    class playlist_menu_empty_t : public contextmenu_item_node_leaf
+    {
+    public:
+        virtual ~playlist_menu_empty_t() = default;
+
+        /// <summary>
+        /// Gets information on how to display the context menu.
+        /// </summary>
+        bool get_display_data(pfc::string_base & text, unsigned & flags, metadb_handle_list_cref tracks, const GUID & caller) override
+        {
+            text  = "(None)";
+            flags = FLAG_DISABLED_GRAYED;
+
+            return true;
+        }
+
+        /// <summary>
+        /// Gets a description of this menu item.
+        /// </summary>
+        bool get_description(pfc::string_base & text) override
+        {
+            return false;
+        }
+
+        /// <summary>
+        /// Gets the id of this menu item.
+        /// </summary>
+        GUID get_guid() override
+        {
+            return pfc::guid_null;
+        }
+
+        /// <summary>
+        /// Executes the command of this menu item.
+        /// </summary>
+        void execute(metadb_handle_list_cref tracks, const GUID & caller) override
+        {
+        }
+
+        /// <summary>
+        /// Returns true if the context menu can be mapped to a shortcut.
+        /// </summary>
+        bool is_mappable_shortcut() override
+        {
+            return false;
+        }
     };
 
     /// <summary>
@@ -147,7 +201,10 @@ namespace
         playlist_menu_t(const std::vector<playlist_entry_t> & playlists)
         {
             for (const auto & Playlist : playlists)
-                _Items.push_back(std::make_unique<playlist_menu_item_t>(Playlist.Id, Playlist.Name));
+                _Items.push_back(std::make_unique<playlist_menu_item_t>(Playlist.Id, Playlist.Name, Playlist.TrackIndex));
+
+            if (_Items.empty())
+                _EmptyItem = std::make_unique<playlist_menu_empty_t>();
         }
 
         playlist_menu_t(const playlist_menu_t &) = delete;
@@ -174,7 +231,7 @@ namespace
         /// </summary>
         t_size get_children_count() override
         {
-            return _Items.size();
+            return _EmptyItem ? 1 : _Items.size();
         }
 
         /// <summary>
@@ -182,6 +239,9 @@ namespace
         /// </summary>
         contextmenu_item_node * get_child(t_size index) override
         {
+            if (_EmptyItem)
+                return (index == 0) ? _EmptyItem.get() : nullptr;
+
             return (index < _Items.size()) ? _Items[index].get() : nullptr;
         }
 
@@ -203,6 +263,7 @@ namespace
 
     private:
         std::vector<std::unique_ptr<playlist_menu_item_t>> _Items;
+        std::unique_ptr<playlist_menu_empty_t> _EmptyItem;
     };
 
     /// <summary>
@@ -291,7 +352,7 @@ namespace
             {
                 if (Playlist.Id == node)
                 {
-                    SelectPlaylist(Playlist.Id);
+                    SelectTrackInPlaylist(Playlist.Id, Playlist.TrackIndex);
 
                     return;
                 }

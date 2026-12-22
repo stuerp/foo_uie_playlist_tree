@@ -2,9 +2,9 @@
 # foo_uie_playlist_tree History
 
 v1.6.0.0-alpha1, 2026-12-20
-- Improved: Optimized the playlist lock code to improve performance with large folder trees.
-- Improved: Formatted nodes names are now cached which should improve startup and overall display performance when using a lot of playlists.
-- Improved: The file name of a playlist file (FPL) is used for the newly created playlist when dropping FPL file from Explorer on the tree view. When dropping multiple files only the first file name is used and the content of all the files are added to the playlist.
+- Improved: Optimized the playlist lock code to improve performance with large folder trees. [GitHub Issue 21](https://github.com/stuerp/foo_uie_playlist_tree/issues/21)
+- Improved: Formatted nodes names are now cached which should improve startup and overall display performance when using a lot of playlists. [GitHub Issue 21](https://github.com/stuerp/foo_uie_playlist_tree/issues/21)
+- Improved: The file name of a playlist file (FPL) is used for the newly created playlist when dropping FPL file from Explorer on the tree view. When dropping multiple files only the first file name is used and the content of all the files are added to the playlist. [GitHub Issue 25](https://github.com/stuerp/foo_uie_playlist_tree/issues/25)
 - Fixed: The name of the owner of a playlist lock was not added to the Lock menu. (1.5.0.0 regression)
 
 v1.5.1.0, 2026-08-15
