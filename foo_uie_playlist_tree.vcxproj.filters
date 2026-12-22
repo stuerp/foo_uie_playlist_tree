@@ -23,6 +23,7 @@
     <ClCompile Include="CUIFontClient.cpp" />
     <ClCompile Include="StringEnumerator.cpp" />
     <ClCompile Include="WIC.cpp" />
+    <ClCompile Include="PlaylistContextMenu.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="DUIElement.h" />

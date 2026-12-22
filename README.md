@@ -86,6 +86,7 @@ v1.6.0.0-alpha2, 2026-12-xx
 
 - New: Added *Import* and *Export* context menu items to import or export the contents of the treeview from or to a file.
 - New: You can horizontally scroll the treeview using the mouse wheel while holding the Shift key.
+- New: *Playlists* context menu item for a track to select the playlist(s) it is member of. The menu is disabled if the track is not member of any playlist.
 - Fixed: Work-around to use foobar2000 shortcut keys again in ColumnsUI.
 - Fixed: A couple of edge cases in the Preferences dialog that could result into a crash.
 

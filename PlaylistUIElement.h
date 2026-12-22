@@ -1,5 +1,5 @@
 
-/** $VER: PlaylistsUIElement.h (2026.12.20) P. Stuer **/
+/** $VER: PlaylistsUIElement.h (2026.12.22) P. Stuer **/
 
 #pragma once
 
@@ -37,6 +37,7 @@ public:
     void DropFiles(IDataObject * dataObject) noexcept;
 
     void Refresh() noexcept;
+    bool NavigateToPlaylist(const GUID & id) noexcept;
 
     void OnColorsChanged() noexcept override;
     void OnFontsChanged() noexcept override;

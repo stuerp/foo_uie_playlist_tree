@@ -1,5 +1,5 @@
 
-/** $VER: PlaylistsUIElement.cpp (2026.12.21) P. Stuer **/
+/** $VER: PlaylistsUIElement.cpp (2026.12.22) P. Stuer **/
 
 #include "pch.h"
 
@@ -1773,6 +1773,17 @@ void playlist_uielement_t::SelectPlaylist(size_t index) const noexcept
     const auto Id = _PlaylistManager->playlist_get_guid(index);
 
     _TreeView.SelectItem(Id);
+}
+
+/// <summary>
+/// Selects the specified playlist node in the tree view.
+/// </summary>
+bool playlist_uielement_t::NavigateToPlaylist(const GUID & id) noexcept
+{
+    if (!_TreeView.SelectItem(id))
+        return false;
+
+    return true;
 }
 
 /// <summary>
