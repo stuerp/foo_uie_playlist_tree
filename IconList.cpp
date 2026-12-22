@@ -1,5 +1,5 @@
 
-/** $VER: IconList.cpp (2026.07.30) P. Stuer **/
+/** $VER: IconList.cpp (2026.12.22) P. Stuer **/
 
 #include "pch.h"
 
@@ -38,16 +38,14 @@ bool Register(HINSTANCE hInstance) noexcept
 
 struct instance_t
 {
-    instance_t() : hListView(NULL), hImageList(NULL) { }
-
-    HWND hListView;
-    HIMAGELIST hImageList;
+    HWND hListView = NULL;
+    HIMAGELIST hImageList = NULL;
 
     int IconSize = 16;
 };
 
-const int xPadding = 2;
-const int yPadding = 2;
+constexpr int xPadding = 2;
+constexpr int yPadding = 2;
 
 /// <summary>
 /// 
@@ -58,18 +56,28 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
     {
         case WM_CREATE:
         {
-            auto Instance = new instance_t();
+            auto Instance = new(std::nothrow) instance_t();
+
+            if (Instance == nullptr)
+                return -1;
 
             ::SetWindowLongPtrW(hWnd, GWLP_USERDATA, (LONG_PTR) Instance);
 
             {
-                const DWORD Styles = WS_CHILD | WS_VISIBLE | LVS_ICON | LVS_SHAREIMAGELISTS | LVS_SHOWSELALWAYS;
-                const DWORD ExStyles = WS_EX_CLIENTEDGE | LVS_EX_DOUBLEBUFFER | LVS_EX_FLATSB;
+                const DWORD Styles   = WS_CHILD | WS_VISIBLE | LVS_ICON | LVS_SHAREIMAGELISTS | LVS_SHOWSELALWAYS | LVS_SINGLESEL;
+                const DWORD ExStyles = WS_EX_CLIENTEDGE;
 
                 Instance->hListView = ::CreateWindowExW(ExStyles, WC_LISTVIEW, L"", Styles, 0, 0, 0, 0, hWnd, (HMENU) IDC_LISTVIEW, ::GetModuleHandleW(NULL), NULL);
 
                 if (Instance->hListView == NULL)
+                {
+                    ::SetWindowLongPtrW(hWnd, GWLP_USERDATA, 0);
+                    delete Instance;
+
                     return -1;
+                }
+
+                ListView_SetExtendedListViewStyle(Instance->hListView, LVS_EX_DOUBLEBUFFER | LVS_EX_FLATSB);
 
                 ::SetWindowTheme(Instance->hListView, ui_config_manager::get()->is_dark_mode() ? L"DarkMode_Explorer" : L"Explorer", nullptr);
             }
@@ -77,29 +85,21 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
             return 0;
         }
 
-        case WM_DESTROY:
+        // Release per-window instance data.
+        case WM_NCDESTROY:
         {
-            auto Instance = (instance_t *) ::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
+            const auto Instance = (instance_t *) ::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
 
-            if (Instance != nullptr)
-            {
-                if (Instance->hListView != NULL)
-                {
-                    ::DestroyWindow(Instance->hListView);
-                    Instance->hListView = NULL;
-                }
+            ::SetWindowLongPtrW(hWnd, GWLP_USERDATA, 0);
 
-                ::SetWindowLongPtrW(hWnd, GWLP_USERDATA, 0);
-
-                delete Instance;
-            }
+            delete Instance;
 
             break;
         }
 
         case WM_SIZE:
         {
-            auto Instance = (instance_t *) ::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
+            const auto Instance = (instance_t *) ::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
 
             if (Instance == nullptr)
                 return FALSE;
@@ -114,32 +114,33 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 
         case WM_SETFOCUS:
         {
-            auto Instance = (instance_t *) ::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
+            const auto Instance = (instance_t *) ::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
 
             if (Instance == nullptr)
                 return FALSE;
 
             ::SetFocus(Instance->hListView); // Forward the focus.
-            break;
+
+            return 0;
         }
 
         case WM_NOTIFY:
         {
-            auto nmhd = (NMHDR *) lParam;
-
-            if (nmhd->idFrom != IDC_LISTVIEW)
-                return FALSE;
-
-            auto Instance = (instance_t *) ::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
+            const auto Instance = (instance_t *) ::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
 
             if (Instance == nullptr)
+                return FALSE;
+
+            const auto * nmhd = (NMHDR *) lParam;
+
+            if ((nmhd->idFrom != IDC_LISTVIEW) || (nmhd->hwndFrom != Instance->hListView))
                 return FALSE;
 
             switch (nmhd->code)
             {
                 case NM_CUSTOMDRAW:
                 {
-                    auto lvcd = (NMLVCUSTOMDRAW *) lParam;
+                    const auto * lvcd = (NMLVCUSTOMDRAW *) lParam;
 
                     const auto hListView = lvcd->nmcd.hdr.hwndFrom;
                     const auto hDC       = lvcd->nmcd.hdc;
@@ -162,24 +163,27 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
                         {
                             const RECT & rcItem = lvcd->nmcd.rc;
 
-                            const LVITEMW lvi
+                            // ListView_GetItemState(hListView, (int) lvcd->nmcd.dwItemSpec, LVIS_SELECTED); // Don't use CDIS_SELECTED (see https://learn.microsoft.com/en-us/windows/win32/api/commctrl/ns-commctrl-nmcustomdraw)
+                            LVITEMW lvi
                             {
-                                .mask      = LVIF_STATE,
+                                .mask      = LVIF_STATE | LVIF_IMAGE,
                                 .iItem     = (int) lvcd->nmcd.dwItemSpec,
-                                .stateMask = 0xFF,
+                                .stateMask = LVIS_SELECTED | LVIS_DROPHILITED | LVIS_FOCUSED,
                             };
 
-                            ListView_GetItem(hListView, &lvi);
+                            if (!ListView_GetItem(hListView, &lvi))
+                                return CDRF_SKIPDEFAULT;
 
-                            const auto IsSelected    = ((lvi.state & LVIS_SELECTED) != 0); //ListView_GetItemState(hListView, (int) lvcd->nmcd.dwItemSpec, LVIS_SELECTED); // Don't use CDIS_SELECTED (see https://learn.microsoft.com/en-us/windows/win32/api/commctrl/ns-commctrl-nmcustomdraw)
+                            const auto IsSelected    = ((lvi.state & LVIS_SELECTED) != 0);
                             const auto IsHighlighted = ((lvi.state & LVIS_DROPHILITED) != 0);
+                            const auto IsFocused     = ((lvi.state & LVIS_FOCUSED) != 0);
+
                             const auto IsHot         = ((lvcd->nmcd.uItemState & CDIS_HOT) != 0);
-                            const auto IsFocused     = ((lvcd->nmcd.uItemState & CDIS_FOCUS) != 0);
 
                             // Draw the background.
                             if (IsSelected)
                             {
-                                auto & hBrush = _Theme.GetHighlightBrush();
+                                const auto & hBrush = _Theme.GetHighlightBrush();
 
                                 ::FillRect(hDC, &rcItem, hBrush);
 
@@ -189,7 +193,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
                                     auto & hPen = _Theme.GetHighlightPen();
 
                                     auto hOldBrush = ::SelectObject(hDC, hBrush);
-                                    auto hOldPen = ::SelectObject(hDC, hPen);
+                                    auto hOldPen   = ::SelectObject(hDC, hPen);
 
                                     ::RoundRect(hDC, rcItem.left, rcItem.top, rcItem.right, rcItem.bottom, 2, 2);
 
@@ -200,12 +204,13 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
                             else
                             if (IsHot || IsHighlighted)
                             {
-                                auto & hBrush = _Theme.GetHighlightBrush();
+                                const auto & hBrush = _Theme.GetHighlightBrush();
 
                                 ::FillRect(hDC, &rcItem, hBrush);
                             }
 
-                            ::ImageList_Draw(Instance->hImageList, (int) lvcd->nmcd.dwItemSpec, hDC, rcItem.left + xPadding, rcItem.top + yPadding, ILD_NORMAL);
+                            if ((Instance->hImageList != NULL) && (lvi.iImage >= 0))
+                                ::ImageList_Draw(Instance->hImageList, lvi.iImage, hDC, rcItem.left + xPadding, rcItem.top + yPadding, ILD_NORMAL);
 
                             return CDRF_SKIPDEFAULT; // Skip all other stages because we've drawn the complete item.
                         }
@@ -217,9 +222,9 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 {
                     const auto nmlv = (NMLISTVIEW *) nmhd;
 
-                    if (nmlv->uNewState & LVIS_SELECTED)
+                    if ((nmlv->uChanged & LVIF_STATE) && !(nmlv->uOldState & LVIS_SELECTED) && (nmlv->uNewState & LVIS_SELECTED))
                     {
-                        // Notify the parent of the selection change.
+                        // Notify the parent only of the selection change, not the deselection.
                         const NMHDR nh
                         {
                             .hwndFrom = hWnd,
@@ -238,7 +243,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 
         case ILM_ADDITEM:
         {
-            auto Instance = (instance_t *) ::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
+            const auto Instance = (instance_t *) ::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
 
             if (Instance == nullptr)
                 return FALSE;
@@ -250,37 +255,49 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 .iImage = (int) lParam,
             };
 
-            ListView_InsertItem(Instance->hListView, &lvi);
+            if (ListView_InsertItem(Instance->hListView, &lvi) == -1)
+                return FALSE;
 
             return TRUE;
         }
 
         case ILM_SELECTITEM:
         {
-            auto Instance = (instance_t *) ::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
+            const auto Instance = (instance_t *) ::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
 
             if (Instance == nullptr)
                 return FALSE;
 
-            // Deselect the old item.
-            const int Index = ListView_GetNextItem(Instance->hListView, -1, (LPARAM) LVNI_SELECTED);
+            // Validate the index of the new item.
+            const auto NewIndex = (int) wParam;
 
-            if (Index != -1)
-                ListView_SetItemState(Instance->hListView, Index, 0, LVIS_FOCUSED | LVIS_SELECTED);
+            if ((NewIndex < 0) || (NewIndex >= ListView_GetItemCount(Instance->hListView)))
+                return FALSE;
+
+            // Deselect the old item.
+            const int OldIndex = ListView_GetNextItem(Instance->hListView, -1, (LPARAM) LVNI_SELECTED);
+
+            if (OldIndex == NewIndex)
+                return TRUE;
+
+            if (OldIndex != -1)
+                ListView_SetItemState(Instance->hListView, OldIndex, 0, LVIS_FOCUSED | LVIS_SELECTED);
 
             // Select the new item.
-            ListView_SetItemState(Instance->hListView, wParam, LVIS_FOCUSED | LVIS_SELECTED, LVIS_FOCUSED | LVIS_SELECTED);
-            ListView_EnsureVisible(Instance->hListView, wParam, FALSE);
+            ListView_SetItemState(Instance->hListView, NewIndex, LVIS_FOCUSED | LVIS_SELECTED, LVIS_FOCUSED | LVIS_SELECTED);
+
+            if (!ListView_EnsureVisible(Instance->hListView, NewIndex, FALSE))
+                return FALSE;
 
             return TRUE;
         }
 
         case ILM_GETSELECTEDITEM:
         {
-            auto Instance = (instance_t *) ::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
+            const auto Instance = (instance_t *) ::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
 
             if (Instance == nullptr)
-                return FALSE;
+                return -1;
 
             const int Index = ListView_GetNextItem(Instance->hListView, -1, (LPARAM) LVNI_SELECTED);
 
@@ -289,67 +306,73 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 
         case ILM_SETIMAGELIST:
         {
-            auto Instance = (instance_t *) ::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
+            const auto Instance = (instance_t *) ::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
 
             if (Instance == nullptr)
                 return FALSE;
 
-            ListView_DeleteAllItems(Instance->hListView);
-
-            Instance->hImageList = (HIMAGELIST) lParam; // The parent remains owner of the image list.
-
-            if (Instance->hImageList == NULL)
-                return FALSE;
-
-            int cx, cy;
-
-            if (!::ImageList_GetIconSize(Instance->hImageList, &cx, &cy))
-                return FALSE;
-
-            Instance->IconSize = std::max(cx, cy);
-
-//          ListView_SetIconSpacing(Instance->hListView, Instance->IconSize + (xPadding * 2), Instance->IconSize + (yPadding * 2));
-
-            const LVTILEVIEWINFO lvtvi =
             {
-                .cbSize   = sizeof(lvtvi),
-                .dwMask   = /*LVTVIM_COLUMNS |*/ LVTVIM_TILESIZE,
-                .dwFlags  = LVTVIF_FIXEDSIZE,
-                .sizeTile = { Instance->IconSize + (xPadding * 4), Instance->IconSize + (yPadding * 3) },
-//              .cLines   = 0
-            };
+                const auto hImageList = (HIMAGELIST) lParam; // The parent remains owner of the image list.
 
-            ListView_SetTileViewInfo(Instance->hListView, &lvtvi);
+                if (hImageList == NULL)
+                    return FALSE;
 
-            ListView_SetView(Instance->hListView, LV_VIEW_TILE);
+                int cx, cy;
 
-            const int ImageCount = ::ImageList_GetImageCount(Instance->hImageList);
+                if (!::ImageList_GetIconSize(hImageList, &cx, &cy))
+                    return FALSE;
 
-            for (int i = 0; i < ImageCount; ++i)
-            {
-                const LVITEM lvi =
-                {
-                    .mask   = LVIF_IMAGE,
-                    .iItem  = i,
-                    .iImage = i,
-                };
+                Instance->IconSize = std::max(cx, cy);
 
-                ListView_InsertItem(Instance->hListView, &lvi);
-/*
-                UINT Columns[1] = { 0 };
+                ListView_DeleteAllItems(Instance->hListView);
 
-                const LVTILEINFO lvti =
-                {
-                    .cbSize    = sizeof(lvti),
-                    .iItem     = i,
-                    .cColumns  = 1,
-                    .puColumns = Columns,
-                };
-
-                ListView_SetTileInfo(Instance->hListView, &lvti);*/
+                Instance->hImageList = hImageList;
             }
 
-            return TRUE;
+            {
+                ListView_SetImageList(Instance->hListView, Instance->hImageList, LVSIL_NORMAL); // Required for correct layout calculations
+
+                const LVTILEVIEWINFO lvtvi =
+                {
+                    .cbSize   = sizeof(lvtvi),
+                    .dwMask   = /*LVTVIM_COLUMNS |*/ LVTVIM_TILESIZE,
+                    .dwFlags  = LVTVIF_FIXEDSIZE,
+                    .sizeTile = { Instance->IconSize + (xPadding * 4), Instance->IconSize + (yPadding * 3) },
+//                  .cLines   = 0
+                };
+
+                if (!ListView_SetTileViewInfo(Instance->hListView, &lvtvi))
+                    return FALSE;
+
+                if (ListView_SetView(Instance->hListView, LV_VIEW_TILE) != 1)
+                    return FALSE;
+            }
+
+            {
+                LRESULT Result = TRUE;
+
+                const int ImageCount = ::ImageList_GetImageCount(Instance->hImageList);
+
+                LVITEM lvi =
+                {
+                    .mask = LVIF_IMAGE,
+                };
+
+                for (int i = 0; i < ImageCount; ++i)
+                {
+                    lvi.iItem  =
+                    lvi.iImage = i;
+
+                    if (ListView_InsertItem(Instance->hListView, &lvi) == -1)
+                    {
+                        Result = FALSE;
+
+                        break;
+                    }
+                }
+
+                return Result;
+            }
         }
     }
 

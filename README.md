@@ -82,13 +82,9 @@ To create the component first build the x86, x64 and/or ARMEC64 configuration.
 
 ## Change Log
 
-v1.6.0.0-alpha2, 2026-12-22
+v1.6.0.0-alpha3, 2026-12-xx2
 
-- New: Added *Import* and *Export* context menu items to import or export the contents of the treeview from or to a file. The file format is documented in the [User Guide](https://github.com/stuerp/foo_uie_playlist_tree/blob/main/docs/README.md). [GitHub Issue 24](https://github.com/stuerp/foo_uie_playlist_tree/issues/24)
-- New: You can horizontally scroll the treeview using the mouse wheel while holding the Shift key. [GitHub Issue 15](https://github.com/stuerp/foo_uie_playlist_tree/issues/15)
-- New: *Playlists* context menu item for a track to select the playlist(s) it is member of. Selecting a playlist menu item will also select the track in the playlist. [GitHub Issue 22](https://github.com/stuerp/foo_uie_playlist_tree/issues/22)
-- Fixed: Work-around to use foobar2000 shortcut keys again in ColumnsUI. [GitHub Issue 17](https://github.com/stuerp/foo_uie_playlist_tree/issues/17)
-- Fixed: A couple of edge cases in the Preferences dialog that could result into a crash.
+-
 
 ## Acknowledgements / Credits
 
