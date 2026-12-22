@@ -104,7 +104,7 @@ LRESULT playlist_uielement_t::OnCreate(CREATESTRUCTW * cs) noexcept
 
 //  _State._Object.clear(); // Uncomment to reset the state.
 
-    // Deserialize the component state.
+    // Deserialize the treeview.
     FromJSON(_State._Object);
 
     ResetAutoComplete();
@@ -463,9 +463,9 @@ void playlist_uielement_t::OnCommand(UINT notifyCode, int id, CWindow wnd) noexc
                 {
                     playlist_loader::g_save_playlist(FileName, Items, fb2k::noAbort);
                 }
-                catch (pfc::exception & e)
+                catch (const pfc::exception & ex)
                 {
-                    popup_message::g_show(msc::FormatText("Failed to save playlist:\n%s", e.what()).c_str(), STR_COMPONENT_NAME, popup_message::icon_error);
+                    popup_message::g_show(msc::FormatText("Failed to save playlist:\n%s", ex.what()).c_str(), STR_COMPONENT_NAME, popup_message::icon_error);
                 }
             }
 
@@ -484,59 +484,7 @@ void playlist_uielement_t::OnCommand(UINT notifyCode, int id, CWindow wnd) noexc
         // Handles the "Import..." command.
         case IDM_IMPORT:
         {
-            pfc::string FilePath;
-
-            if (::uGetOpenFileName(wnd, "PlaylistTree files|*." NodesExtension "|", 0, NodesExtension, "Import tree nodes...", nullptr, FilePath, FALSE))
-            {
-                std::string JSON;
-
-                {
-                    std::string ErrorMessage;
-
-                    const HANDLE hFile = ::CreateFileA(FilePath.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-
-                    if (hFile != INVALID_HANDLE_VALUE)
-                    {
-                        LARGE_INTEGER FileSize;
-
-                        if (::GetFileSizeEx(hFile, &FileSize) && (FileSize.QuadPart <= UINT32_MAX))
-                        {
-                            JSON.resize((size_t) FileSize.QuadPart);
-
-                            DWORD BytesRead = 0;
-
-                            if (!::ReadFile(hFile, JSON.data(), (DWORD) JSON.size(), &BytesRead, nullptr) || (BytesRead != JSON.size()))
-                                ErrorMessage = msc::GetErrorMessage(msc::FormatText("Failed to read nodes from import file \"%s\"", FilePath.c_str()).c_str(), ::GetLastError());
-                        }
-                        else
-                            ErrorMessage = msc::GetErrorMessage(msc::FormatText("Failed to determine size of import file \"%s\"", FilePath.c_str()).c_str(), ::GetLastError());
-                    }
-                    else
-                        ErrorMessage = msc::GetErrorMessage(msc::FormatText("Failed to open import file \"%s\"", FilePath.c_str()).c_str(), ::GetLastError());
-
-                    if (hFile != INVALID_HANDLE_VALUE)
-                        ::CloseHandle(hFile);
-
-                    if (!ErrorMessage.empty())
-                    {
-                        ::MessageBoxA(wnd, ErrorMessage.c_str(), STR_COMPONENT_NAME, MB_ICONERROR);
-
-                        return;
-                    }
-                }
-
-                {
-                    const json Object = json::parse(JSON.c_str(), JSON.c_str() + JSON.size(), nullptr, true);
-
-                    const uint32_t SchemaVersion = Object.value("schemaVersion", 0u);
-
-                    if (SchemaVersion == 0)
-                        return;
-
-                    if (_TreeView.Clear())
-                        FromJSON(Object);
-                }
-            }
+            Import(wnd);
 
             return;
         }
@@ -544,47 +492,8 @@ void playlist_uielement_t::OnCommand(UINT notifyCode, int id, CWindow wnd) noexc
         // Handles the "Export..." command.
         case IDM_EXPORT:
         {
-            pfc::string FilePath;
+            Export(wnd);
 
-            if (::uGetOpenFileName(wnd, "PlaylistTree files|*." NodesExtension "|", 0, NodesExtension, "Export tree nodes...", nullptr, FilePath, TRUE))
-            {
-                const auto Nodes = ToJSON();
-
-                if (Nodes.empty())
-                    return;
-
-                json Object =
-                {
-                    { "schemaVersion", state_t::CurrentSchemaVersion },
-                };
-
-                Object["nodes"] = Nodes;
-
-                const auto JSON = Object.dump(4);
-
-                {
-                    std::string ErrorMessage;
-
-                    const HANDLE hFile = ::CreateFileA(FilePath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-
-                    if (hFile != INVALID_HANDLE_VALUE)
-                    {
-                        DWORD BytesWritten = 0;
-
-                        if (!::WriteFile(hFile, JSON.data(), (DWORD) JSON.size(), &BytesWritten, nullptr) || (BytesWritten != JSON.size()))
-                            ErrorMessage = msc::GetErrorMessage(msc::FormatText("Failed to write nodes to export file \"%s\"", FilePath.c_str()).c_str(), ::GetLastError());
-                    }
-                    else
-                        ErrorMessage = msc::GetErrorMessage(msc::FormatText("Failed to open export file \"%s\"", FilePath.c_str()).c_str(), ::GetLastError());
-
-                    if (hFile != INVALID_HANDLE_VALUE)
-                        ::CloseHandle(hFile);
-
-                    if (!ErrorMessage.empty())
-                        ::MessageBoxA(wnd, ErrorMessage.c_str(), STR_COMPONENT_NAME, MB_ICONERROR);
-                }
-            }
- 
             return;
         }
 
@@ -1705,7 +1614,7 @@ void playlist_uielement_t::OnFolderRenamed(const GUID & id, const std::string & 
 /// <summary>
 /// Deserializes this instance from a JSON object.
 /// </summary>
-void playlist_uielement_t::FromJSON(json object) noexcept
+void playlist_uielement_t::FromJSON(const json & object) noexcept
 {
     FromJSON(object, GUID_NULL);
 
@@ -1730,54 +1639,84 @@ void playlist_uielement_t::FromJSON(json object) noexcept
 /// <summary>
 /// Deserializes the tree nodes from a JSON object.
 /// </summary>
-void playlist_uielement_t::FromJSON(json object, const GUID & parentId) noexcept
+void playlist_uielement_t::FromJSON(const json & object, const GUID & parentId) noexcept
 {
-    // Add all nodes from the JSON object.
-    const auto & Nodes = object["nodes"];
-
-    for (auto Node : Nodes)
+    // Generates a UTF-8 string of a GUID (including braces).
+    const auto GenerateGUID = []() -> std::string
     {
-        std::string IdText    = Node.value("id",   "");
-        std::string Name      = Node.value("name", "");
+        GUID Id;
 
-        const bool IsFolder   = Node.value("isFolder",   false);
-        const bool IsExpanded = Node.value("isExpanded", false);
-        const bool IsFrozen   = Node.value("isFrozen",   false);
+        if (FAILED(::CoCreateGuid(&Id)))
+            return "";
 
-        const uint32_t FilterMask = Node.value("filterMask", 0u);
+        std::wstring Text(39, '\0');
 
-        const GUID Id = msc::UTF8ToGUID(IdText);
+        if (::StringFromGUID2(Id, (LPOLESTR) Text.data(), (int) Text.size()) == 0)
+            return "";
 
-        if (Id == GUID_NULL)
-            continue; // Should not happen...
+        return msc::WideToUTF8(Text).c_str();
+    };
 
-        if (IsFolder)
+    try
+    {
+        // Add all nodes from the JSON object.
+        const auto & Nodes = object["nodes"];
+
+        if (Nodes.is_null())
+            return;
+
+        for (auto Node : Nodes)
         {
+            std::string IdText    = Node.value("id",   "");
+            std::string Name      = Node.value("name", "");
+
+            const bool IsFolder   = Node.value("isFolder",   false);
+            const bool IsExpanded = Node.value("isExpanded", false);
+            const bool IsFrozen   = Node.value("isFrozen",   false);
+
+            const uint32_t FilterMask = Node.value("filterMask", 0u);
+
+            const GUID Id = msc::UTF8ToGUID(!IdText.empty() ? IdText : GenerateGUID());
+
+            if (Id == GUID_NULL)
+                continue; // Should not happen...
+
+            if (IsFolder)
             {
-                auto Scope = toggle_t(_IgnoreNotifications, true);
+                {
+                    auto Scope = toggle_t(_IgnoreNotifications, true);
 
-                _FolderManager->CreateFolder(Id, Name);
+                    _FolderManager->CreateFolder(Id, Name);
+                }
+
+                _TreeView.AddItem(parentId, { }, Id, Name, IsFolder, IsExpanded, IsFrozen);
+
+                const auto & Children = Node["nodes"];
+
+                if (!Children.is_null())
+                    FromJSON(Node, Id);
             }
+            else
+            {
+                const size_t Index = _PlaylistManager->find_playlist_by_guid(Id);
 
-            _TreeView.AddItem(parentId, { }, Id, Name, IsFolder, IsExpanded, IsFrozen);
+                if (Index == SIZE_MAX)
+                {
+                    Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to find playlist %s with Id %s", Name.c_str(), IdText.c_str());
 
-            const auto & Children = Node["nodes"];
+                    continue; // TODO: Use a grayed out image to indicate this playlist was removed when the component was not installed and add a command to restore it.
+                }
 
-            if (!Children.is_null())
-                FromJSON(Node, Id);
+                // Restore our lock.
+                _LockManager->LockPlaylist(Id, FilterMask);
+
+                _TreeView.AddItem(parentId, GUID_NULL, Id, Name, false, false, false);
+            }
         }
-        else
-        {
-            const size_t Index = _PlaylistManager->find_playlist_by_guid(Id);
-
-            if (Index == SIZE_MAX)
-                continue; // TODO: Use a grayed out image to indicate this playlist was removed when the component was not installed and add a command to restore it.
-
-            // Restore our lock.
-            _LockManager->LockPlaylist(Id, FilterMask);
-
-            _TreeView.AddItem(parentId, GUID_NULL, Id, Name, false, false, false);
-        }
+    }
+    catch (const std::exception & ex)
+    {
+        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to get tree nodes from JSON: %s", ex.what());
     }
 }
 
@@ -1818,9 +1757,9 @@ json::array_t playlist_uielement_t::ToJSON() const noexcept
 
         return Nodes;
     }
-    catch (exception & ex)
+    catch (const std::exception & ex)
     {
-        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to get tree nodes: %s", ex.what());
+        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to generate JSON array from tree nodes: %s", ex.what());
 
         return { };
     }
@@ -1988,9 +1927,9 @@ void playlist_uielement_t::SetConfiguration(const char * data, size_t size) noex
     {
         _State.FromJSON(data, size);
     }
-    catch (exception & ex)
+    catch (const std::exception & ex)
     {
-        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to set configuration: %s", ex.what());
+        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to set the configuration of the component: %s", ex.what());
 
         _State.Reset();
     }
@@ -2006,15 +1945,16 @@ std::string playlist_uielement_t::GetConfiguration() const noexcept
         // Save the state to a JSON object.
         auto Object = _State.ToJSON();
 
+        // Add the treeview nodes to the JSON object.
         Object["nodes"] = ToJSON();
 
         const auto Config = Object.dump(-1);
 
         return Config;
     }
-    catch (exception & ex)
+    catch (const std::exception & ex)
     {
-        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to get configuration: %s", ex.what());
+        Log.AtError().Write(STR_COMPONENT_BASENAME " failed to get the configuration from the component: %s", ex.what());
 
         return std::string();
     }
@@ -2190,6 +2130,120 @@ bool playlist_uielement_t::IsProhibited(const node_t * node, uint32_t filterMask
     const auto FilterMask = _PlaylistManager->playlist_lock_get_filter_mask(Index);
 
     return ((FilterMask & filterMask) != 0);
+}
+
+/// <summary>
+/// Imports the nodes of the treeview from a file. The existing nodes are replaced.
+/// </summary>
+void playlist_uielement_t::Import(HWND hWnd)
+{
+    pfc::string FilePath;
+
+    if (!::uGetOpenFileName(hWnd, "PlaylistTree files|*." NodesExtension "|", 0, NodesExtension, "Import tree nodes...", nullptr, FilePath, FALSE))
+        return;
+
+    std::string JSON;
+
+    {
+        std::string ErrorMessage;
+
+        const HANDLE hFile = ::CreateFileA(FilePath.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+
+        if (hFile != INVALID_HANDLE_VALUE)
+        {
+            LARGE_INTEGER FileSize;
+
+            if (::GetFileSizeEx(hFile, &FileSize) && (FileSize.QuadPart <= UINT32_MAX))
+            {
+                JSON.resize((size_t) FileSize.QuadPart);
+
+                DWORD BytesRead = 0;
+
+                if (!::ReadFile(hFile, JSON.data(), (DWORD) JSON.size(), &BytesRead, nullptr) || (BytesRead != JSON.size()))
+                    ErrorMessage = msc::GetErrorMessage(msc::FormatText("Failed to read nodes from import file \"%s\"", FilePath.c_str()).c_str(), ::GetLastError());
+            }
+            else
+                ErrorMessage = msc::GetErrorMessage(msc::FormatText("Failed to determine size of import file \"%s\"", FilePath.c_str()).c_str(), ::GetLastError());
+        }
+        else
+            ErrorMessage = msc::GetErrorMessage(msc::FormatText("Failed to open import file \"%s\"", FilePath.c_str()).c_str(), ::GetLastError());
+
+        if (hFile != INVALID_HANDLE_VALUE)
+            ::CloseHandle(hFile);
+
+        if (!ErrorMessage.empty())
+        {
+            ::MessageBoxA(hWnd, ErrorMessage.c_str(), STR_COMPONENT_NAME, MB_ICONERROR);
+
+            return;
+        }
+    }
+
+    try
+    {
+        const json Object = json::parse(JSON.c_str(), JSON.c_str() + JSON.size(), nullptr, true);
+
+        const uint32_t SchemaVersion = Object.value("schemaVersion", 0u);
+
+        if (SchemaVersion == 0)
+            return;
+
+        if (!_TreeView.Clear())
+            return;
+
+        FromJSON(Object);
+    }
+    catch (const std::exception & ex)
+    {
+        popup_message::g_show(msc::FormatText("Failed to parse imported nodes file:\n%s", ex.what()).c_str(), STR_COMPONENT_NAME, popup_message::icon_error);
+    }
+}
+
+/// <summary>
+/// Exports the nodes of the treeview to a file.
+/// </summary>
+void playlist_uielement_t::Export(HWND hWnd)
+{
+    pfc::string FilePath;
+
+    if (!::uGetOpenFileName(hWnd, "PlaylistTree files|*." NodesExtension "|", 0, NodesExtension, "Export tree nodes...", nullptr, FilePath, TRUE))
+        return;
+
+    const auto Nodes = ToJSON();
+
+    if (Nodes.empty())
+        return;
+
+    json Object =
+    {
+        { "schemaVersion", state_t::CurrentSchemaVersion },
+    };
+
+    Object["nodes"] = Nodes;
+
+    const auto JSON = Object.dump(4);
+
+    {
+        std::string ErrorMessage;
+
+        const HANDLE hFile = ::CreateFileA(FilePath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+
+        if (hFile != INVALID_HANDLE_VALUE)
+        {
+            DWORD BytesWritten = 0;
+
+            if (!::WriteFile(hFile, JSON.data(), (DWORD) JSON.size(), &BytesWritten, nullptr) || (BytesWritten != JSON.size()))
+                ErrorMessage = msc::GetErrorMessage(msc::FormatText("Failed to write nodes to export file \"%s\"", FilePath.c_str()).c_str(), ::GetLastError());
+        }
+        else
+            ErrorMessage = msc::GetErrorMessage(msc::FormatText("Failed to open export file \"%s\"", FilePath.c_str()).c_str(), ::GetLastError());
+
+        if (hFile != INVALID_HANDLE_VALUE)
+            ::CloseHandle(hFile);
+
+        if (!ErrorMessage.empty())
+            ::MessageBoxA(hWnd, ErrorMessage.c_str(), STR_COMPONENT_NAME, MB_ICONERROR);
+    }
 }
 
 /// <summary>

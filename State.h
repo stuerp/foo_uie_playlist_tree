@@ -40,7 +40,11 @@ class state_t
 public:
     state_t() noexcept;
 
-    state_t & operator=(const state_t & other);
+    state_t(const state_t &) = delete;
+    state_t(state_t &&) = delete;
+
+    state_t & operator=(const state_t &);
+    state_t & operator=(state_t &&) = delete;
 
     ~state_t() = default;
 

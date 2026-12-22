@@ -58,6 +58,7 @@ state_t & state_t::operator=(const state_t & other)
     _ExpandDropTarget       = other._ExpandDropTarget;
 
     _Images                 = other._Images;
+    _Object                 = other._Object;
 
     return *this;
 }
@@ -115,6 +116,7 @@ void state_t::FromJSON(const char * data, size_t size)
         ++Index;
     }
 
+    // Retain the JSON object. We'll deserialize the treeview nodes separately.
     _Object = Object;
 }
 

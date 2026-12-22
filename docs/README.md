@@ -151,11 +151,16 @@ This menu item allows you to call up a dialog to edit an autoplaylist.
 
 This menu items allows you to import the contents of the treeview from a file.
 
+See the [Export](#export) command for an explanation of the file format.
+
+> [!Warning]
+> The imported nodes completely replace the existing content of the treeview.
+
 ### Export
 
 This menu items allows you to export the contents of the treeview to a file.
 
-The content of the file has the JSON format.
+The content of the file is formatted as JSON document.
 
 ``` JSON
 {
@@ -183,12 +188,16 @@ The content of the file has the JSON format.
 
 | Value        | Description                                               |
 | ------------ | --------------------------------------------------------- |
-| `id`         | Unique GUID that identified the folder                    |
+| `id`         | Unique GUID that identifies the folder or playlist        |
 | `name`       | The name of the folder                                    |
 | `isFolder`   | Should be `true` for a folder                             |
 | `isFrozen`   | Should be `true` if the folder is frozen                  |
 | `filterMask` | Should be `0`. Only modify this value using the component |
 | `nodes`      | Array that contains the nested folders or playlists       |
+
+If you manually add folders you can leave the `id` empty. The component's Folder Manager will assign it a unique GUID upon import.
+
+The `id` of a playlist is the internal foobar2000 id. If you use a GUID of a playlist that is unknown to the application it will be ignored.
 
 ### Restore Submenu
 

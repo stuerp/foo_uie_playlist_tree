@@ -38,8 +38,10 @@ bool playlist_tree_view_t::SetName(const GUID & id, const std::string & name) co
         return false;
 
     Node->Name = name;
+    Node->FormattedText.clear();
 
-    RedrawItem(hItem);
+//  RedrawItem(hItem);
+    __super::RefreshItem(hItem);
 
     return true;
 }

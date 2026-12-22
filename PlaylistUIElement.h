@@ -185,8 +185,8 @@ private:
 
     #pragma endregion
 
-    void FromJSON(json object) noexcept;
-    void FromJSON(json object, const GUID & parentId) noexcept;
+    void FromJSON(const json & object) noexcept;
+    void FromJSON(const json & object, const GUID & parentId) noexcept;
 
     json::array_t ToJSON() const noexcept;
 
@@ -196,6 +196,9 @@ private:
 
     void ModifyFilterMask(uint32_t newFilterMask) const noexcept;
     bool IsProhibited(const node_t * node, uint32_t filterMask) const noexcept;
+
+    void Import(HWND hWnd);
+    void Export(HWND hWnd);
 
     LONG CalculateEditHeight(HWND hWnd, HFONT hFont) noexcept;
 

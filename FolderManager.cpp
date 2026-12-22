@@ -29,8 +29,9 @@ public:
     folder_manager_impl() = default;
 
     folder_manager_impl(const folder_manager_impl &) = delete;
-    folder_manager_impl & operator=(const folder_manager_impl &) = delete;
     folder_manager_impl(folder_manager_impl &&) = delete;
+
+    folder_manager_impl & operator=(const folder_manager_impl &) = delete;
     folder_manager_impl & operator=(folder_manager_impl &&) = delete;
 
     virtual ~folder_manager_impl() = default;
