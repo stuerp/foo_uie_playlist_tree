@@ -164,6 +164,9 @@ See the [Export](#export) command for an explanation of the file format.
 > [!Warning]
 > The imported nodes completely replace the existing content of the treeview.
 
+> [!Note]
+> Removing the component from a foobar2000 layout and placing it back will not retain the folder structure. Use Export/Import to save your folder structure.
+
 ### Export
 
 This menu items allows you to export the contents of the treeview to a file.

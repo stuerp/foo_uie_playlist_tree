@@ -1,5 +1,5 @@
 
-/** $VER: CUIElement.h (2026.12.20) P. Stuer - Columns User Interface support **/
+/** $VER: CUIElement.h (2026.12.23) P. Stuer - Columns User Interface support **/
 
 #pragma once
 

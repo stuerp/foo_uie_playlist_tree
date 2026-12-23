@@ -1,5 +1,5 @@
 
-/** $VER: TreeView.cpp (2026.12.21) P. Stuer **/
+/** $VER: TreeView.cpp (2026.12.23) P. Stuer **/
 
 #include "pch.h"
 
@@ -125,12 +125,12 @@ void tree_view_t::Redraw() const noexcept
 /// </summary>
 bool tree_view_t::RedrawItem(HTREEITEM hItem) const noexcept
 {
-    RECT r;
+    RECT rc = { };
 
-    if (!TreeView_GetItemRect(_hTreeView, hItem, &r, FALSE))
+    if (!TreeView_GetItemRect(_hTreeView, hItem, &rc, FALSE))
         return false;
 
-    return (bool) ::InvalidateRect(Get(), &r, TRUE);
+    return (bool) ::InvalidateRect(Get(), &rc, TRUE);
 }
 
 /// <summary>
@@ -279,11 +279,11 @@ HTREEITEM tree_view_t::GetHighlightedItem(const POINT & pt) const noexcept
 /// <summary>
 /// Gets the text of the specified item.
 /// </summary>
-bool tree_view_t::GetText(HTREEITEM hItem, std::string & text) const noexcept
+bool tree_view_t::GetItemText(HTREEITEM hItem, std::string & text) const noexcept
 {
     std::wstring Text;
 
-    if (!GetText(hItem, Text))
+    if (!GetItemText(hItem, Text))
         return false;
 
     text = msc::WideToUTF8(Text);
@@ -294,7 +294,7 @@ bool tree_view_t::GetText(HTREEITEM hItem, std::string & text) const noexcept
 /// <summary>
 /// Gets the text of the specified item.
 /// </summary>
-bool tree_view_t::GetText(HTREEITEM hItem, std::wstring & text) const noexcept
+bool tree_view_t::GetItemText(HTREEITEM hItem, std::wstring & text) const noexcept
 {
     text.resize(256);
 
@@ -315,7 +315,7 @@ bool tree_view_t::GetText(HTREEITEM hItem, std::wstring & text) const noexcept
 /// <summary>
 /// Sets the text of the specified item.
 /// </summary>
-bool tree_view_t::SetText(HTREEITEM hItem, const std::string & text) const noexcept
+bool tree_view_t::SetItemText(HTREEITEM hItem, const std::string & text) const noexcept
 {
     std::wstring Text = msc::UTF8ToWide(text.c_str());
 
@@ -332,7 +332,7 @@ bool tree_view_t::SetText(HTREEITEM hItem, const std::string & text) const noexc
 /// <summary>
 /// Gets the state of the specified item.
 /// </summary>
-bool tree_view_t::GetState(HTREEITEM hItem, UINT & state) const noexcept
+bool tree_view_t::GetItemState(HTREEITEM hItem, UINT & state) const noexcept
 {
     TVITEMEXW tvi =
     {
@@ -352,7 +352,7 @@ bool tree_view_t::GetState(HTREEITEM hItem, UINT & state) const noexcept
 /// <summary>
 /// Sets the state of the specified item.
 /// </summary>
-bool tree_view_t::SetState(HTREEITEM hItem, UINT state, UINT stateMask) const noexcept
+bool tree_view_t::SetItemState(HTREEITEM hItem, UINT state, UINT stateMask) const noexcept
 {
     TVITEMEXW tvi =
     {
@@ -371,7 +371,7 @@ bool tree_view_t::SetState(HTREEITEM hItem, UINT state, UINT stateMask) const no
 /// <summary>
 /// Gets the data associated with the item.
 /// </summary>
-void * tree_view_t::GetData(HTREEITEM hItem) const noexcept
+void * tree_view_t::GetItemData(HTREEITEM hItem) const noexcept
 {
     TVITEMEXW tvi
     {

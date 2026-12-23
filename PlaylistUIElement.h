@@ -1,5 +1,5 @@
 
-/** $VER: PlaylistsUIElement.h (2026.12.22) P. Stuer **/
+/** $VER: PlaylistsUIElement.h (2026.12.23) P. Stuer **/
 
 #pragma once
 
@@ -93,6 +93,10 @@ private:
 
     HBRUSH OnCtlColorEdit(CDCHandle dc, CEdit edit) const noexcept;
 
+    void OnContextMenu(CWindow wnd, CPoint point) noexcept;
+
+    void ShowContextMenu(POINT pt, HTREEITEM hSelectedItem) noexcept;
+
     BEGIN_MSG_MAP_EX(playlist_uielement_t)
         MSG_WM_CREATE(OnCreate)
         MSG_WM_DESTROY(OnDestroy)
@@ -109,6 +113,7 @@ private:
         COMMAND_HANDLER_EX(IDC_EDITBOX, EN_CHANGE, OnEditChange)
         MSG_WM_COMMAND(OnCommand)
         MSG_WM_CTLCOLOREDIT(OnCtlColorEdit)
+        MSG_WM_CONTEXTMENU(OnContextMenu)
 
         NOTIFY_HANDLER_EX(IDC_TREEVIEW, NM_CUSTOMDRAW, OnCustomDraw)
         NOTIFY_HANDLER_EX(IDC_TREEVIEW, NM_RCLICK, OnRightClick)
@@ -196,7 +201,7 @@ private:
     HRESULT InitImageList() noexcept;
 
     void ModifyFilterMask(uint32_t newFilterMask) const noexcept;
-    bool IsProhibited(const node_t * node, uint32_t filterMask) const noexcept;
+    bool IsProhibited(const node_t * const node, uint32_t filterMask) const noexcept;
 
     void Import(HWND hWnd);
     void Export(HWND hWnd);
@@ -223,6 +228,7 @@ private:
     treeview_subclass_t _TreeViewSubclass;
     edit_subclass_t _EditSubclass;
 
+    bool _IsOLEInitialized = false;
     bool _IsPlaying = false;
     bool _IgnoreNotifications = false;
     bool _IsUser = false;

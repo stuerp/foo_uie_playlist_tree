@@ -1,5 +1,5 @@
 
-/** $VER: PlaylistsUIElement.cpp (2026.12.22) P. Stuer **/
+/** $VER: PlaylistsUIElement.cpp (2026.12.23) P. Stuer **/
 
 #include "pch.h"
 
@@ -14,7 +14,6 @@
 #include "Toggle.h"
 #include "Log.h"
 
-#include <fstream>
 #include <unordered_map>
 
 #pragma hdrstop
@@ -31,7 +30,9 @@ playlist_uielement_t::playlist_uielement_t() : multi_select_tree_view_t(IDC_TREE
 {
     HRESULT hr = ::OleInitialize(nullptr);
 
-    if (!SUCCEEDED(hr))
+    if (SUCCEEDED(hr))
+        _IsOLEInitialized = true;
+    else
         Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to initialize OLE: 0x%08X.", hr);
 
     _PlaylistManager->register_callback(this, (t_uint32) playlist_callback::flag_all);
@@ -46,7 +47,11 @@ playlist_uielement_t::~playlist_uielement_t()
     _FolderManager->UnregisterCallback(this);
     _PlaylistManager->unregister_callback(this);
 
-    ::OleUninitialize();
+    if (_IsOLEInitialized)
+    {
+        ::OleUninitialize();
+        _IsOLEInitialized = false;
+    }
 }
 
 /// <summary>
@@ -54,8 +59,6 @@ playlist_uielement_t::~playlist_uielement_t()
 /// </summary>
 LRESULT playlist_uielement_t::OnCreate(CREATESTRUCTW * cs) noexcept
 {
-   _UIElementTracker.Add(this);
-
     // Create the tree view.
     {
         if (!_TreeView.Create(m_hWnd, IDC_TREEVIEW))
@@ -66,7 +69,7 @@ LRESULT playlist_uielement_t::OnCreate(CREATESTRUCTW * cs) noexcept
         {
             HRESULT hr = InitImageList();
 
-            if (!SUCCEEDED(hr))
+            if (FAILED(hr))
                 Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to initialize image list: 0x%08X.", hr);
         }
 
@@ -85,7 +88,7 @@ LRESULT playlist_uielement_t::OnCreate(CREATESTRUCTW * cs) noexcept
         {
             HRESULT hr = AttachAutoComplete(_EditBox);
 
-            if (!SUCCEEDED(hr))
+            if (FAILED(hr))
                 Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to attach auto complete to edit box: 0x%08X.", hr);
         }
 
@@ -98,7 +101,7 @@ LRESULT playlist_uielement_t::OnCreate(CREATESTRUCTW * cs) noexcept
 
         HRESULT hr = ::RegisterDragDrop(m_hWnd, _DropTarget);
 
-        if (!SUCCEEDED(hr))
+        if (FAILED(hr))
             Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to register drop target: 0x%08X.", hr);
     }
 
@@ -133,6 +136,8 @@ LRESULT playlist_uielement_t::OnCreate(CREATESTRUCTW * cs) noexcept
     OnFontsChanged();
 
     _DarkMode.AddControls(m_hWnd);
+
+   _UIElementTracker.Add(this);
 
     return 0;
 }
@@ -228,8 +233,6 @@ void playlist_uielement_t::OnPaint(CDCHandle) noexcept
     ::EndPaint(m_hWnd, &ps);
 
     _TreeView.Redraw();
-
-    SetMsgHandled(FALSE);
 }
 
 /// <summary>
@@ -296,7 +299,7 @@ void playlist_uielement_t::OnCommand(UINT notifyCode, int id, CWindow wnd) noexc
 
         case IDM_FROZEN:
         {
-            const auto Node = (node_t *) _TreeView.GetData(_hHighlightedtem);
+            const auto Node = (node_t *) _TreeView.GetItemData(_hHighlightedtem);
 
             if ((Node == nullptr) || !Node->IsFolder)
                 return;
@@ -414,7 +417,7 @@ void playlist_uielement_t::OnCommand(UINT notifyCode, int id, CWindow wnd) noexc
         // Handles the "Save playlist..." command.
         case IDM_SAVE:
         {
-            const auto Node = (node_t *) _TreeView.GetData(_hHighlightedtem);
+            const auto Node = (node_t *) _TreeView.GetItemData(_hHighlightedtem);
 
             if (Node == nullptr)
                 return;
@@ -500,7 +503,7 @@ void playlist_uielement_t::OnCommand(UINT notifyCode, int id, CWindow wnd) noexc
         // Handles the "Autoplaylist..." command.
         case IDM_AUTOPLAYLIST:
         {
-            const auto Node = (node_t *) _TreeView.GetData(_hHighlightedtem);
+            const auto Node = (node_t *) _TreeView.GetItemData(_hHighlightedtem);
 
             if (Node == nullptr)
                 return;
@@ -560,16 +563,54 @@ HBRUSH playlist_uielement_t::OnCtlColorEdit(CDCHandle dc, CEdit) const noexcept
 }
 
 /// <summary>
+/// Handles the WM_CONTEXTMENU message.
+/// </summary>
+void playlist_uielement_t::OnContextMenu(CWindow wnd, CPoint point) noexcept
+{
+    // Mouse context menus are handled by OnRightClick().
+    if ((point.x != -1) || (point.y != -1))
+        return;
+
+    // Position the menu at the selected item.
+    const auto hSelectedItem = _TreeView.GetSelectedItem();
+
+    if (hSelectedItem != NULL)
+    {
+        RECT rc;
+
+        if (TreeView_GetItemRect(_TreeView.Get(), hSelectedItem, &rc, TRUE))
+        {
+            point.x = rc.left;
+            point.y = (rc.top + rc.bottom) / 2;
+
+            ::ClientToScreen(_TreeView.Get(), &point);
+        }
+    }
+
+    // Fall back to the center of the tree view.
+    if ((point.x == -1) && (point.y == -1))
+    {
+        RECT rc;
+
+        ::GetWindowRect(_TreeView.Get(), &rc);
+
+        point.x = (rc.left + rc.right) / 2;
+        point.y = (rc.top + rc.bottom) / 2;
+    }
+
+    ShowContextMenu(point, hSelectedItem);
+}
+
+/// <summary>
 /// Handles the EN_CHANGE notification from the search box.
 /// </summary>
 void playlist_uielement_t::OnEditChange(UINT notifyCode, int id, CWindow wnd)
 {
     wchar_t Text[256] = { };
 
-    if (_EditBox.GetWindowTextW(Text, _countof(Text)) == 0)
-        return;
+    (void) _EditBox.GetWindowTextW(Text, _countof(Text));
 
-    (void) _TreeView.SelectItem(msc::WideToUTF8(Text));
+    (void) _TreeView.SelectNode(msc::WideToUTF8(Text));
 
     _StringEnumerator->FilterItems(Text);
 
@@ -656,17 +697,13 @@ LRESULT playlist_uielement_t::OnCustomDraw(NMHDR * nmhd) noexcept
 
             ::GetScrollInfo(hTreeView, SB_HORZ, &si);
 
-            _TreeView.DrawItem(hDC, hItem, tvcd->iLevel, si.nPos, rcItem, _ImageList, _State._ImageSize, HasFolders, IsHot, IsFocused, false);
+            _TreeView.DrawNode(hDC, hItem, tvcd->iLevel, si.nPos, rcItem, _ImageList, _State._ImageSize, HasFolders, IsHot, IsFocused, false);
 
             return CDRF_SKIPDEFAULT; // Skip all other stages because we've drawn the complete item.
         }
 
         default:
-        {
-            SetMsgHandled(FALSE);
-
             return CDRF_DODEFAULT;
-        }
     }
 }
 
@@ -679,184 +716,13 @@ LRESULT playlist_uielement_t::OnRightClick(NMHDR * nmhd) noexcept
 
     POINT pt = { GET_X_LPARAM(Position), GET_Y_LPARAM(Position) };
 
-    // In case the context menu gets called using the keyboard.
-    if ((pt.x == -1) && (pt.y == -1))
-    {
-        RECT rc;
+    ShowContextMenu(pt, _TreeView.GetHighlightedItem(pt));
 
-        ::GetWindowRect(m_hWnd, &rc);
-
-        pt = { (rc.right - rc.left) / 2, (rc.bottom - rc.top) / 2 };
-    }
-
-    // Remember the item we're hovering over, if any.
-    _hHighlightedtem = _TreeView.GetHighlightedItem(pt);
-
-    const HMENU hMenu = ::LoadMenuW(THIS_HINSTANCE, MAKEINTRESOURCE(IDM_CONTEXT_MENU));
-
-    if (hMenu == NULL)
-        return FALSE;
-
-    const HMENU hPopupMenu = ::GetSubMenu(hMenu, 0);
-
-    if (hPopupMenu != NULL)
-    {
-        static_api_ptr_t<contextmenu_manager> ContextMenuManager;
-
-        HMENU hPlaylist = NULL;
-
-        const auto OnItem     = (_hHighlightedtem != NULL);
-        const auto Node       = (node_t *) _TreeView.GetData(_hHighlightedtem);
-        const auto Index      = (Node != nullptr) ? _PlaylistManager->find_playlist_by_guid(Node->Id) : SIZE_MAX;
-        const bool IsPlaylist = (Index != SIZE_MAX);
-
-        // Disable the Lock menu when we're not over a playlist.
-        const int MenuPosition = FindMenuItemPosition(hPopupMenu, L"Lock");
-
-        ::EnableMenuItem(hPopupMenu, (UINT) MenuPosition, (UINT) (MF_BYPOSITION | (IsPlaylist ? MF_ENABLED : MF_DISABLED | MF_GRAYED)));
-
-        ::EnableMenuItem(hPopupMenu, IDM_REMOVE, !IsProhibited(Node, playlist_lock::filter_remove_playlist) ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
-
-        if (Node != nullptr)
-        {
-            ::EnableMenuItem(hPopupMenu, IDM_FROZEN, Node->IsFolder ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
-            ::CheckMenuItem (hPopupMenu, IDM_FROZEN, Node->IsFrozen ? MF_CHECKED : 0);
-        }
-
-        if (IsPlaylist)
-        {
-            const auto FilterMask = _PlaylistManager->playlist_lock_get_filter_mask(Index);
-
-            if (FilterMask != 0)
-            {
-                ::EnableMenuItem(hPopupMenu, IDM_RENAME, !playlist_lock_t::IsRenamePlaylistProhibited(FilterMask) ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
-
-                // Update the Lock submenu.
-                {
-                    ::CheckMenuItem(hPopupMenu, IDM_LOCK_ADD_ITEMS,      playlist_lock_t::IsAddProhibited(FilterMask)            ? MF_CHECKED : 0);
-                    ::CheckMenuItem(hPopupMenu, IDM_LOCK_REMOVE_ITEMS,   playlist_lock_t::IsRemoveProhibited(FilterMask)         ? MF_CHECKED : 0);
-                    ::CheckMenuItem(hPopupMenu, IDM_LOCK_REORDER_ITEMS,  playlist_lock_t::IsReorderProhibited(FilterMask)        ? MF_CHECKED : 0);
-                    ::CheckMenuItem(hPopupMenu, IDM_LOCK_REPLACE_ITEMS,  playlist_lock_t::IsReplaceProhibited(FilterMask)        ? MF_CHECKED : 0);
-
-                    ::CheckMenuItem(hPopupMenu, IDM_LOCK_RENAME,         playlist_lock_t::IsRenamePlaylistProhibited(FilterMask) ? MF_CHECKED : 0);
-                    ::CheckMenuItem(hPopupMenu, IDM_LOCK_REMOVE,         playlist_lock_t::IsRemovePlaylistProhibited(FilterMask) ? MF_CHECKED : 0);
-
-                    ::CheckMenuItem(hPopupMenu, IDM_LOCK_DEFAULT_ACTION, playlist_lock_t::IsDefaultActionProhibited(FilterMask)  ? MF_CHECKED : 0);
-
-                    const auto IsOurLock = _LockManager->IsLockedByMe(Node->Id);
-
-                    ::EnableMenuItem(hPopupMenu, IDM_LOCK_ADD_ITEMS,      IsOurLock ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
-                    ::EnableMenuItem(hPopupMenu, IDM_LOCK_REMOVE_ITEMS,   IsOurLock ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
-                    ::EnableMenuItem(hPopupMenu, IDM_LOCK_REORDER_ITEMS,  IsOurLock ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
-                    ::EnableMenuItem(hPopupMenu, IDM_LOCK_REPLACE_ITEMS,  IsOurLock ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
-
-                    ::EnableMenuItem(hPopupMenu, IDM_LOCK_RENAME,         IsOurLock ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
-                    ::EnableMenuItem(hPopupMenu, IDM_LOCK_REMOVE,         IsOurLock ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
-
-                    ::EnableMenuItem(hPopupMenu, IDM_LOCK_DEFAULT_ACTION, IsOurLock ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
-
-                    ::EnableMenuItem(hPopupMenu, IDM_LOCK_ALL,            IsOurLock ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
-                    ::EnableMenuItem(hPopupMenu, IDM_LOCK_NONE,           IsOurLock ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
-
-                    pfc::string LockName;
-
-                    if (!_PlaylistManager->playlist_lock_query_name(Index, LockName))
-                        LockName = "<Unknown>";
-
-                    const HMENU hLockMenu = ::GetSubMenu(hPopupMenu, MenuPosition);
-
-                    if (hLockMenu != NULL)
-                    {
-                        ::AppendMenuW(hLockMenu, MF_SEPARATOR, 0, NULL);
-                        ::AppendMenuW(hLockMenu, MF_STRING | MF_GRAYED | MF_DISABLED, 0, msc::FormatText(L"Locked with %S", LockName.c_str()).c_str());
-                    }
-                }
-            }
-
-            // Create and append the "Playlist" submenu. It contains the other foobar2000 context menu items for a playlist.
-            {
-                metadb_handle_list Handles;
-
-                _PlaylistManager->playlist_get_all_items(Index, Handles);
-
-                ContextMenuManager->init_context(Handles, contextmenu_manager::flag_show_shortcuts | contextmenu_manager::flag_view_full);
-
-                hPlaylist = ::CreatePopupMenu();
-
-                ContextMenuManager->win32_build_menu(hPlaylist, IDM_PLAYLIST, ~0);
-
-                ::AppendMenuW(hPopupMenu, MF_SEPARATOR, 0, NULL);
-                ::AppendMenuW(hPopupMenu, MF_STRING | MF_POPUP, (UINT_PTR) hPlaylist, L"Playlist");
-            }
-
-            // Append a menu item to show the UI of an autoplaylist.
-            if (autoplaylist_manager::get()->is_client_present(Index))
-                ::AppendMenuW(hPopupMenu, MF_STRING, IDM_AUTOPLAYLIST, L"Autoplaylist...");
-        }
-
-        {
-            ::EnableMenuItem(hPopupMenu, IDM_SAVE,     IsPlaylist ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
-
-            ::EnableMenuItem(hPopupMenu, IDM_SAVE_ALL, !OnItem ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
-            ::EnableMenuItem(hPopupMenu, IDM_LOAD,     !OnItem ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
-        }
-
-        // Create and append the Restore submenu.
-        {
-            const size_t RecycleCount = _PlaylistManager->recycler_get_count();
-
-            if (RecycleCount != 0)
-            {
-                const HMENU hRestore = ::CreatePopupMenu();
-
-                for (size_t RecycleIndex = 0; RecycleIndex < RecycleCount; ++RecycleIndex)
-                {
-                    pfc::string Name;
-
-                    _PlaylistManager->recycler_get_name(RecycleIndex, Name);
-
-                    ::AppendMenuW(hRestore, MF_STRING, IDM_HISTORY + RecycleIndex, msc::UTF8ToWide(Name.c_str()).c_str());
-                }
-
-                ::AppendMenuW(hRestore, MF_SEPARATOR, 0, NULL);
-                ::AppendMenuW(hRestore, MF_STRING, IDM_CLEAR_HISTORY, L"Clear history");
-
-                // Append the Restore menu to the popup menu.
-                ::AppendMenuW(hPopupMenu, MF_SEPARATOR, 0, NULL);
-
-                const MENUITEMINFOW mii =
-                {
-                    .cbSize     = sizeof(mii),
-                    .fMask      = MIIM_STRING | MIIM_SUBMENU,
-                    .hSubMenu   = hRestore,
-                    .dwTypeData = (LPWSTR) L"Restore",
-                };
-
-                ::InsertMenuItemW(hPopupMenu, (UINT) ::GetMenuItemCount(hPopupMenu), TRUE, &mii);
-            }
-        }
-
-        const auto Command = (int) ::TrackPopupMenu(hPopupMenu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, pt.x, pt.y, 0, m_hWnd, nullptr); 
-
-        ::PostMessageW(m_hWnd, WM_NULL, 0, 0);
-
-        if (Command >= IDM_PLAYLIST)
-            ContextMenuManager->execute_by_id((unsigned int) (Command - IDM_PLAYLIST));
-        else
-        if (Command > 0)
-            ::PostMessageW(m_hWnd, WM_COMMAND, MAKEWPARAM(Command, 0), 0);
-
-        if (hPlaylist != NULL)
-            ::DestroyMenu(hPlaylist);
-    }
-
-    ::DestroyMenu(hMenu);
-
-    return FALSE;
+    return TRUE;
 }
 
 /// <summary>
-/// Handles the NM_MCLICK notification.
+/// Handles the NM_MCLICK notification. This is a custom notification to support removing nodes using a click from the middle mousebutton.
 /// </summary>
 LRESULT playlist_uielement_t::OnMiddleClick(NMHDR * nmhd) noexcept
 {
@@ -867,13 +733,13 @@ LRESULT playlist_uielement_t::OnMiddleClick(NMHDR * nmhd) noexcept
     _hHighlightedtem = _TreeView.GetHighlightedItem(pt);
 
     if (_hHighlightedtem == NULL)
-        return -1;
+        return FALSE; // Not handled.
 
-    auto Node = (const node_t *) _TreeView.GetData(_hHighlightedtem);
+    auto Node = (const node_t * const) _TreeView.GetItemData(_hHighlightedtem);
 
     // Check for a playlist lock.
     if (IsProhibited(Node, playlist_lock::filter_remove_playlist))
-        return -1;
+        return TRUE; // Handled
 
     {
         auto Scope = toggle_t(_IsUser, true);
@@ -881,7 +747,7 @@ LRESULT playlist_uielement_t::OnMiddleClick(NMHDR * nmhd) noexcept
         _TreeView.RemoveItem(_hHighlightedtem);
     }
 
-    return 0;
+    return TRUE; // Handled
 }
 
 /// <summary>
@@ -997,8 +863,6 @@ LRESULT playlist_uielement_t::OnSelectionChanged(NMHDR * nmhd) noexcept
 
     _PlaylistManager->set_active_playlist(Index);
 
-    SetMsgHandled(FALSE);
-
     return FALSE;
 }
 
@@ -1009,14 +873,14 @@ LRESULT playlist_uielement_t::OnDeletingItem(NMHDR * nmhd) noexcept
 {
     // Don't respond to Delete notifications caused by moving items after a drop.
     if (_TreeView.IsDragging())
-        return FALSE;
+        return 0; // Return value ignored
 
     const auto nmtv = (NMTREEVIEWW *) nmhd;
 
     const auto Node = (node_t *) nmtv->itemOld.lParam;
 
     if (Node == nullptr)
-        return FALSE;
+        return 0; // Return value ignored
 
     if (Node->IsFolder)
     {
@@ -1031,9 +895,7 @@ LRESULT playlist_uielement_t::OnDeletingItem(NMHDR * nmhd) noexcept
         {
             const size_t Index = _PlaylistManager->find_playlist_by_guid(Node->Id);
 
-            if (Index == SIZE_MAX)
-                return FALSE;
-
+            if (Index != SIZE_MAX)
             {
                 auto Scope = toggle_t(_IgnoreNotifications, true);
 
@@ -1044,9 +906,7 @@ LRESULT playlist_uielement_t::OnDeletingItem(NMHDR * nmhd) noexcept
 
     delete Node;
 
-    SetMsgHandled(FALSE);
-
-    return FALSE;
+    return 0; // Return value ignored
 }
 
 /// <summary>
@@ -1059,28 +919,24 @@ LRESULT playlist_uielement_t::OnBeginLabelEdit(NMHDR * nmhd) noexcept
     const auto Node = (node_t *) nmdi->item.lParam;
 
     if (Node == nullptr)
-        return TRUE;
+        return TRUE; // Cancel editing
 
     // Check for a playlist lock.
     if (IsProhibited(Node, playlist_lock::filter_rename))
-        return TRUE;
+        return TRUE; // Cancel editing
 
-    {
-        const auto hEdit = _TreeView.GetEditControl();
+    const auto hEdit = _TreeView.GetEditControl();
 
-        if (hEdit == NULL)
-            return TRUE;
+    if (hEdit == NULL)
+        return TRUE; // Cancel editing
 
-        _EditSubclass.Attach(hEdit);
+    _EditSubclass.Attach(hEdit);
 
-        ::SetWindowTextW(hEdit, (LPCWSTR) msc::UTF8ToWide(Node->Name).c_str());
+    ::SetWindowTextW(hEdit, (LPCWSTR) msc::UTF8ToWide(Node->Name).c_str());
 
-        ::SetFocus(hEdit);
-    }
+    ::SetFocus(hEdit);
 
-    SetMsgHandled(FALSE);
-
-    return FALSE;
+    return FALSE; // Permit editing
 }
 
 /// <summary>
@@ -1088,34 +944,45 @@ LRESULT playlist_uielement_t::OnBeginLabelEdit(NMHDR * nmhd) noexcept
 /// </summary>
 LRESULT playlist_uielement_t::OnEndLabelEdit(NMHDR * nmhd) noexcept
 {
+    const auto hEdit = _TreeView.GetEditControl();
+
+    if (hEdit != NULL)
+        _EditSubclass.Detach(hEdit);
+
     const auto nmdi = (NMTVDISPINFOW *) nmhd;
 
     if (nmdi->item.pszText == nullptr)
-        return FALSE;
+        return FALSE; // Reject the edit
 
     auto Node = (node_t *) nmdi->item.lParam;
 
     if (Node == nullptr)
-        return FALSE;
+        return FALSE; // Reject the edit
 
-    Node->Name = msc::WideToUTF8(nmdi->item.pszText);
+    const auto NameUTF8 = msc::WideToUTF8(nmdi->item.pszText);
 
     if (Node->IsFolder)
-        _FolderManager->SetFolderName(Node->Id, Node->Name);
+    {
+        HRESULT hr = _FolderManager->SetFolderName(Node->Id, NameUTF8);
+
+        if (FAILED(hr))
+            return FALSE; // Reject the edit
+    }
     else
     {
         const size_t Index = _PlaylistManager->find_playlist_by_guid(Node->Id);
 
         if (Index == SIZE_MAX)
-            return FALSE;
+            return FALSE; // Reject the edit
 
-        _PlaylistManager->playlist_rename(Index, Node->Name.c_str(), Node->Name.size());
+        if (!_PlaylistManager->playlist_rename(Index, NameUTF8.c_str(), NameUTF8.size()))
+            return FALSE; // Reject the edit
     }
 
-    // Recalculate the item rectangle.
-    _TreeView.RefreshItem(Node->Id);
+    Node->Name = NameUTF8;
 
-    SetMsgHandled(FALSE);
+    // Recalculate the item rectangle.
+    (void) _TreeView.RefreshNode(Node->Id);
 
     return TRUE; // Keep the text.
 }
@@ -1125,7 +992,7 @@ LRESULT playlist_uielement_t::OnEndLabelEdit(NMHDR * nmhd) noexcept
 /// </summary>
 LRESULT playlist_uielement_t::OnKeyDown(NMHDR * nmhd) noexcept
 {
-    const auto Node = _TreeView.GetSelectedItem();
+    const auto Node = _TreeView.GetSelectedNode();
 
     if (Node == nullptr)
         return 0;
@@ -1134,11 +1001,7 @@ LRESULT playlist_uielement_t::OnKeyDown(NMHDR * nmhd) noexcept
 
     // Work-around for Columns UI.
     if (ProcessKeyboardShortcut(nmkd->wVKey))
-    {
-        SetMsgHandled(TRUE);
-
-        return 1;
-    }
+        return 1; // Exclude the key from incremental search.
 
     switch (nmkd->wVKey)
     {
@@ -1162,8 +1025,6 @@ LRESULT playlist_uielement_t::OnKeyDown(NMHDR * nmhd) noexcept
         }
     }
 
-    SetMsgHandled(FALSE);
-
     return 0;
 }
 
@@ -1173,27 +1034,25 @@ LRESULT playlist_uielement_t::OnKeyDown(NMHDR * nmhd) noexcept
 LRESULT playlist_uielement_t::OnGetInfoTip(NMHDR * nmhd) noexcept
 {
     if (_State._ToolTipFormat.empty())
-        return TRUE;
+        return 0; // Return value ignored
 
     auto nmgi = (NMTVGETINFOTIPW *) nmhd;
 
     const auto Node = (node_t *) nmgi->lParam;
 
     if (Node == nullptr)
-        return TRUE;
+        return 0; // Return value ignored
 
     pfc::string Text;
 
     HRESULT hr = title_formatter_t::Evaluate(_State._ToolTipFormat, &_TreeView, Node->Id, Text);
 
     if (!SUCCEEDED(hr))
-        return TRUE;
+        return 0; // Return value ignored
 
     ::wcscpy_s(nmgi->pszText, (rsize_t) nmgi->cchTextMax, msc::UTF8ToWide(Text.c_str()).c_str());
 
-    SetMsgHandled(FALSE);
-
-    return FALSE;
+    return 0; // Return value ignored
 }
 
 /// <summary>
@@ -1205,8 +1064,6 @@ LRESULT playlist_uielement_t::OnBeginDrag(NMHDR * nmhd) noexcept
 
     _TreeView.BeginDrag(nmtv);
 
-    SetMsgHandled(FALSE);
-
     return FALSE;
 }
 
@@ -1217,7 +1074,7 @@ LRESULT playlist_uielement_t::OnItemExpanding(NMHDR * nmhd) noexcept
 {
     const auto nmtv = (NMTREEVIEWW *) nmhd;
 
-    const auto Node = (node_t *) _TreeView.GetData(nmtv->itemNew.hItem);
+    const auto Node = (node_t *) _TreeView.GetItemData(nmtv->itemNew.hItem);
 
     if ((Node == nullptr) || !Node->IsFolder)
         return FALSE;
@@ -1246,6 +1103,183 @@ LRESULT playlist_uielement_t::OnItemExpanded(NMHDR * nmhd) noexcept
     return FALSE;
 }
 
+/// <summary>
+/// Displays the context menu at the specified screen position.
+/// </summary>
+void playlist_uielement_t::ShowContextMenu(POINT pt, HTREEITEM hSelectedItem) noexcept
+{
+    // Remember the item we're hovering over, if any.
+    _hHighlightedtem = hSelectedItem;
+
+    const HMENU hMenu = ::LoadMenuW(THIS_HINSTANCE, MAKEINTRESOURCE(IDM_CONTEXT_MENU));
+
+    if (hMenu == NULL)
+        return;
+
+    const HMENU hPopupMenu = ::GetSubMenu(hMenu, 0);
+
+    if (hPopupMenu != NULL)
+    {
+        static_api_ptr_t<contextmenu_manager> ContextMenuManager;
+
+        const auto OnItem     = (_hHighlightedtem != NULL);
+        const auto Node       = (node_t *) _TreeView.GetItemData(_hHighlightedtem);
+        const auto Index      = (Node != nullptr) ? _PlaylistManager->find_playlist_by_guid(Node->Id) : SIZE_MAX;
+        const bool IsPlaylist = (Index != SIZE_MAX);
+
+        // Disable the Lock menu when we're not over a playlist.
+        const int MenuPosition = FindMenuItemPosition(hPopupMenu, L"Lock");
+
+        if (MenuPosition >= 0)
+            ::EnableMenuItem(hPopupMenu, (UINT) MenuPosition, (UINT) (MF_BYPOSITION | (IsPlaylist ? MF_ENABLED : MF_DISABLED | MF_GRAYED)));
+
+        ::EnableMenuItem(hPopupMenu, IDM_REMOVE, (OnItem && !IsProhibited(Node, playlist_lock::filter_remove_playlist)) ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
+
+        if (Node != nullptr)
+        {
+            ::EnableMenuItem(hPopupMenu, IDM_FROZEN, Node->IsFolder ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
+            ::CheckMenuItem (hPopupMenu, IDM_FROZEN, Node->IsFrozen ? MF_CHECKED : 0);
+        }
+
+        if (IsPlaylist)
+        {
+            const auto FilterMask = _PlaylistManager->playlist_lock_get_filter_mask(Index);
+
+            if (FilterMask != 0)
+            {
+                ::EnableMenuItem(hPopupMenu, IDM_RENAME, !playlist_lock_t::IsRenamePlaylistProhibited(FilterMask) ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
+
+                // Update the Lock submenu.
+                {
+                    ::CheckMenuItem(hPopupMenu, IDM_LOCK_ADD_ITEMS,      playlist_lock_t::IsAddProhibited(FilterMask)            ? MF_CHECKED : 0);
+                    ::CheckMenuItem(hPopupMenu, IDM_LOCK_REMOVE_ITEMS,   playlist_lock_t::IsRemoveProhibited(FilterMask)         ? MF_CHECKED : 0);
+                    ::CheckMenuItem(hPopupMenu, IDM_LOCK_REORDER_ITEMS,  playlist_lock_t::IsReorderProhibited(FilterMask)        ? MF_CHECKED : 0);
+                    ::CheckMenuItem(hPopupMenu, IDM_LOCK_REPLACE_ITEMS,  playlist_lock_t::IsReplaceProhibited(FilterMask)        ? MF_CHECKED : 0);
+
+                    ::CheckMenuItem(hPopupMenu, IDM_LOCK_RENAME,         playlist_lock_t::IsRenamePlaylistProhibited(FilterMask) ? MF_CHECKED : 0);
+                    ::CheckMenuItem(hPopupMenu, IDM_LOCK_REMOVE,         playlist_lock_t::IsRemovePlaylistProhibited(FilterMask) ? MF_CHECKED : 0);
+
+                    ::CheckMenuItem(hPopupMenu, IDM_LOCK_DEFAULT_ACTION, playlist_lock_t::IsDefaultActionProhibited(FilterMask)  ? MF_CHECKED : 0);
+
+                    const auto IsOurLock = _LockManager->IsLockedByMe(Node->Id);
+
+                    ::EnableMenuItem(hPopupMenu, IDM_LOCK_ADD_ITEMS,      IsOurLock ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
+                    ::EnableMenuItem(hPopupMenu, IDM_LOCK_REMOVE_ITEMS,   IsOurLock ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
+                    ::EnableMenuItem(hPopupMenu, IDM_LOCK_REORDER_ITEMS,  IsOurLock ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
+                    ::EnableMenuItem(hPopupMenu, IDM_LOCK_REPLACE_ITEMS,  IsOurLock ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
+
+                    ::EnableMenuItem(hPopupMenu, IDM_LOCK_RENAME,         IsOurLock ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
+                    ::EnableMenuItem(hPopupMenu, IDM_LOCK_REMOVE,         IsOurLock ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
+
+                    ::EnableMenuItem(hPopupMenu, IDM_LOCK_DEFAULT_ACTION, IsOurLock ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
+
+                    ::EnableMenuItem(hPopupMenu, IDM_LOCK_ALL,            IsOurLock ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
+                    ::EnableMenuItem(hPopupMenu, IDM_LOCK_NONE,           IsOurLock ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
+
+                    pfc::string LockName;
+
+                    if (!_PlaylistManager->playlist_lock_query_name(Index, LockName))
+                        LockName = "<Unknown>";
+
+                    if (MenuPosition >= 0)
+                    { 
+                        const HMENU hLockMenu = ::GetSubMenu(hPopupMenu, MenuPosition);
+
+                        if (hLockMenu != NULL)
+                        {
+                            ::AppendMenuW(hLockMenu, MF_SEPARATOR, 0, NULL);
+                            ::AppendMenuW(hLockMenu, MF_STRING | MF_GRAYED | MF_DISABLED, 0, msc::FormatText(L"Locked with %S", LockName.c_str()).c_str());
+                        }
+                    }
+                }
+            }
+
+            // Create and append the "Playlist" submenu. It contains the other foobar2000 context menu items for a playlist.
+            {
+                metadb_handle_list Handles;
+
+                _PlaylistManager->playlist_get_all_items(Index, Handles);
+
+                ContextMenuManager->init_context(Handles, contextmenu_manager::flag_show_shortcuts | contextmenu_manager::flag_view_full);
+
+                const HMENU hPlaylistMenu = ::CreatePopupMenu();
+
+                if (hPlaylistMenu != NULL)
+                {
+                    ContextMenuManager->win32_build_menu(hPlaylistMenu, IDM_PLAYLIST, ~0);
+
+                    ::AppendMenuW(hPopupMenu, MF_SEPARATOR, 0, NULL);
+
+                    if (!::AppendMenuW(hPopupMenu, MF_STRING | MF_POPUP, (UINT_PTR) hPlaylistMenu, L"Playlist"))
+                        ::DestroyMenu(hPlaylistMenu);
+                }
+            }
+
+            // Append a menu item to show the UI of an autoplaylist.
+            if (autoplaylist_manager::get()->is_client_present(Index))
+                ::AppendMenuW(hPopupMenu, MF_STRING, IDM_AUTOPLAYLIST, L"Autoplaylist...");
+        }
+
+        {
+            ::EnableMenuItem(hPopupMenu, IDM_SAVE,     IsPlaylist ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
+
+            ::EnableMenuItem(hPopupMenu, IDM_SAVE_ALL, !OnItem ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
+            ::EnableMenuItem(hPopupMenu, IDM_LOAD,     !OnItem ? MF_ENABLED : MF_DISABLED | MF_GRAYED);
+        }
+
+        // Create and append the Restore submenu.
+        {
+            const size_t RecycleCount = _PlaylistManager->recycler_get_count();
+
+            if (RecycleCount != 0)
+            {
+                const HMENU hRestoreMenu = ::CreatePopupMenu();
+
+                if (hRestoreMenu != NULL)
+                {
+                    for (size_t RecycleIndex = 0; RecycleIndex < RecycleCount; ++RecycleIndex)
+                    {
+                        pfc::string Name;
+
+                        _PlaylistManager->recycler_get_name(RecycleIndex, Name);
+
+                        ::AppendMenuW(hRestoreMenu, MF_STRING, IDM_HISTORY + RecycleIndex, msc::UTF8ToWide(Name.c_str()).c_str());
+                    }
+
+                    ::AppendMenuW(hRestoreMenu, MF_SEPARATOR, 0, NULL);
+                    ::AppendMenuW(hRestoreMenu, MF_STRING, IDM_CLEAR_HISTORY, L"Clear history");
+
+                    // Append the Restore menu to the popup menu.
+                    ::AppendMenuW(hPopupMenu, MF_SEPARATOR, 0, NULL);
+
+                    const MENUITEMINFOW mii =
+                    {
+                        .cbSize     = sizeof(mii),
+                        .fMask      = MIIM_STRING | MIIM_SUBMENU,
+                        .hSubMenu   = hRestoreMenu,
+                        .dwTypeData = (LPWSTR) L"Restore",
+                    };
+
+                    if (!::InsertMenuItemW(hPopupMenu, (UINT) ::GetMenuItemCount(hPopupMenu), TRUE, &mii))
+                        ::DestroyMenu(hRestoreMenu);
+                }
+            }
+        }
+
+        const auto Command = (int) ::TrackPopupMenu(hPopupMenu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, pt.x, pt.y, 0, m_hWnd, nullptr); 
+
+        ::PostMessageW(m_hWnd, WM_NULL, 0, 0);
+
+        if (Command >= IDM_PLAYLIST)
+            ContextMenuManager->execute_by_id((unsigned int) (Command - IDM_PLAYLIST));
+        else
+        if (Command > 0)
+            ::PostMessageW(m_hWnd, WM_COMMAND, MAKEWPARAM(Command, 0), 0);
+    }
+
+    ::DestroyMenu(hMenu);
+}
+
 #pragma region playlist_callback
 
 /// <summary>
@@ -1255,7 +1289,7 @@ void playlist_uielement_t::on_items_added(size_t playlistIndex, size_t start, co
 {
     const auto Id = _PlaylistManager->playlist_get_guid(playlistIndex);
 
-    _TreeView.RefreshItem(Id);
+    (void) _TreeView.RefreshNode(Id);
 }
 
 /// <summary>
@@ -1279,7 +1313,7 @@ void playlist_uielement_t::on_items_removed(size_t playlistIndex, const bit_arra
 {
     const auto Id = _PlaylistManager->playlist_get_guid(playlistIndex);
 
-    _TreeView.RefreshItem(Id);
+    (void) _TreeView.RefreshNode(Id);
 }
 
 /// <summary>
@@ -1345,7 +1379,7 @@ void playlist_uielement_t::on_playlist_created(size_t index, const char * name, 
     Log.AtDebug().Write(STR_COMPONENT_BASENAME ": Playlist %s was created as \"%s\".", msc::GUIDToUTF8(Id).c_str(), name);
 
     // Get the data of the item we were hovering over, if any.
-    const auto Parent = (node_t *) _TreeView.GetData(_hHighlightedtem);
+    const auto Parent = (node_t *) _TreeView.GetItemData(_hHighlightedtem);
 
     // Add the item.
     auto ParentId = GUID_NULL;
@@ -1359,7 +1393,7 @@ void playlist_uielement_t::on_playlist_created(size_t index, const char * name, 
             InsertAfterId = Parent->Id;
     }
 
-    _TreeView.AddItem(ParentId, InsertAfterId, Id, name, false, false, false);
+    _TreeView.AddNode(ParentId, InsertAfterId, Id, name, false, false, false);
 
     // Activate the newly created playlist.
     _PlaylistManager->set_active_playlist(index);
@@ -1392,7 +1426,7 @@ void playlist_uielement_t::on_playlists_removing(const bit_array & mask, size_t 
 
         Log.AtDebug().Write(STR_COMPONENT_BASENAME ": Playlist %s is being removed.", msc::GUIDToUTF8(Id).c_str());
 
-        if (!_TreeView.RemoveItem(Id))
+        if (!_TreeView.RemoveNode(Id))
             Log.AtError().Write(STR_COMPONENT_BASENAME " failed to remove item %s.", msc::GUIDToUTF8(Id).c_str());
     }
 }
@@ -1419,7 +1453,7 @@ void playlist_uielement_t::on_playlist_renamed(size_t index, const char * newNam
 
     Log.AtDebug().Write(STR_COMPONENT_BASENAME ": Playlist %s was renamed to \"%s\".", msc::GUIDToUTF8(Id).c_str(), newName);
 
-    _TreeView.SetName(Id, newName);
+    _TreeView.SetNodeName(Id, newName);
 
     ResetAutoComplete();
 }
@@ -1460,7 +1494,7 @@ void playlist_uielement_t::on_playlist_locked(size_t index, bool isLocked) noexc
 
     const auto Id = _PlaylistManager->playlist_get_guid(index);
 
-    _TreeView.RefreshItem(Id);
+    (void) _TreeView.RefreshNode(Id);
 }
 
 #pragma endregion
@@ -1512,7 +1546,7 @@ void playlist_uielement_t::OnFolderCreated(const GUID & id, const std::string & 
     Log.AtDebug().Write(STR_COMPONENT_BASENAME " is adding folder %s to the tree.", msc::GUIDToUTF8(id).c_str());
 
     // Get the node we were hovering over, if any.
-    const auto Parent = (node_t *) _TreeView.GetData(_hHighlightedtem);
+    const auto Parent = (node_t *) _TreeView.GetItemData(_hHighlightedtem);
 
     // Add the item.
     auto ParentId = GUID_NULL;
@@ -1526,9 +1560,9 @@ void playlist_uielement_t::OnFolderCreated(const GUID & id, const std::string & 
             InsertAfterId = Parent->Id;
     }
 
-    _TreeView.AddItem(ParentId, InsertAfterId, id, name, true, false, false);
+    _TreeView.AddNode(ParentId, InsertAfterId, id, name, true, false, false);
 
-    _TreeView.SelectItem(id);
+    _TreeView.SelectNode(id);
 
     _hHighlightedtem = NULL;
 
@@ -1557,7 +1591,7 @@ void playlist_uielement_t::OnFolderRemoving(const GUID & id) noexcept
 
     Log.AtDebug().Write(STR_COMPONENT_BASENAME " is removing folder %s from the tree.", msc::GUIDToUTF8(id).c_str());
 
-    if (!_TreeView.RemoveItem(id))
+    if (!_TreeView.RemoveNode(id))
         Log.AtError().Write(STR_COMPONENT_BASENAME " failed to remove folder item %s.", msc::GUIDToUTF8(id).c_str());
 };
 
@@ -1596,7 +1630,7 @@ void playlist_uielement_t::OnFolderRenamed(const GUID & id, const std::string & 
     if (hItem == NULL)
         return;
 
-    const auto Node = (node_t *) _TreeView.GetData(hItem);
+    const auto Node = (node_t *) _TreeView.GetItemData(hItem);
 
     if (Node == nullptr)
         return;
@@ -1632,7 +1666,7 @@ void playlist_uielement_t::FromJSON(const json & object) noexcept
 
         _PlaylistManager->playlist_get_name(PlaylistIndex, Name);
 
-        _TreeView.AddItem(GUID_NULL, GUID_NULL, Id, Name.c_str(), false, false, false);
+        _TreeView.AddNode(GUID_NULL, GUID_NULL, Id, Name.c_str(), false, false, false);
     }
 }
 
@@ -1689,7 +1723,7 @@ void playlist_uielement_t::FromJSON(const json & object, const GUID & parentId) 
                     _FolderManager->CreateFolder(Id, Name);
                 }
 
-                _TreeView.AddItem(parentId, { }, Id, Name, IsFolder, IsExpanded, IsFrozen);
+                _TreeView.AddNode(parentId, { }, Id, Name, IsFolder, IsExpanded, IsFrozen);
 
                 const auto & Children = Node["nodes"];
 
@@ -1710,7 +1744,7 @@ void playlist_uielement_t::FromJSON(const json & object, const GUID & parentId) 
                 // Restore our lock.
                 _LockManager->LockPlaylist(Id, FilterMask);
 
-                _TreeView.AddItem(parentId, GUID_NULL, Id, Name, false, false, false);
+                _TreeView.AddNode(parentId, GUID_NULL, Id, Name, false, false, false);
             }
         }
     }
@@ -1731,7 +1765,7 @@ json::array_t playlist_uielement_t::ToJSON() const noexcept
 
         _TreeView.ToJSON([&](HTREEITEM hItem, json::object_t * node) -> bool
         {
-            const auto Node = (node_t *) _TreeView.GetData(hItem);
+            const auto Node = (node_t *) _TreeView.GetItemData(hItem);
 
             if ((Node == nullptr) || ((Node != nullptr) && (Node->Id == GUID_NULL)))
                 return true; // Continue walking. Should not occur.
@@ -1772,7 +1806,7 @@ void playlist_uielement_t::SelectPlaylist(size_t index) const noexcept
 {
     const auto Id = _PlaylistManager->playlist_get_guid(index);
 
-    _TreeView.SelectItem(Id);
+    _TreeView.SelectNode(Id);
 }
 
 /// <summary>
@@ -1785,7 +1819,7 @@ bool playlist_uielement_t::SelectTrackInPlaylist(const GUID & id, size_t trackIn
     if (PlaylistIndex == SIZE_MAX)
         return false;
 
-    if (!_TreeView.SelectItem(id))
+    if (!_TreeView.SelectNode(id))
         return false;
 
     _PlaylistManager->set_active_playlist(PlaylistIndex);
@@ -1816,15 +1850,15 @@ DWORD playlist_uielement_t::GetDropEffect(DWORD keyState, const POINT & pt) noex
     // Highlight the drop target.
     if (hItem != _hDropTarget)
     {
-        _TreeView.SetState(_hDropTarget, 0, TVIS_DROPHILITED);
+        _TreeView.SetItemState(_hDropTarget, 0, TVIS_DROPHILITED);
 
         _hDropTarget = hItem;
 
-        _TreeView.SetState(_hDropTarget, TVIS_DROPHILITED, TVIS_DROPHILITED);
+        _TreeView.SetItemState(_hDropTarget, TVIS_DROPHILITED, TVIS_DROPHILITED);
     }
 
     // Determine the effect.
-    const auto Node = (node_t *) _TreeView.GetData(hItem);
+    const auto Node = (node_t *) _TreeView.GetItemData(hItem);
 
     if (IsProhibited(Node, playlist_lock::filter_add))
         return DROPEFFECT_NONE;
@@ -1842,7 +1876,7 @@ void playlist_uielement_t::DropFiles(IDataObject * dataObject) noexcept
 {
     _hHighlightedtem = _hDropTarget;
 
-    const auto Node = (node_t *) _TreeView.GetData(_hDropTarget);
+    const auto Node = (node_t *) _TreeView.GetItemData(_hDropTarget);
 
     _hDropTarget = NULL;
 
@@ -2071,7 +2105,7 @@ HRESULT playlist_uielement_t::InitImageList() noexcept
 /// </summary>
 void playlist_uielement_t::ModifyFilterMask(uint32_t newFilterMask) const noexcept
 {
-    const auto Node = (node_t *) _TreeView.GetData(_hHighlightedtem);
+    const auto Node = (node_t *) _TreeView.GetItemData(_hHighlightedtem);
 
     if (Node == nullptr)
         return;
@@ -2114,7 +2148,7 @@ void playlist_uielement_t::ModifyFilterMask(uint32_t newFilterMask) const noexce
 /// <summary>
 /// Returns true if the specified action is prohibited.
 /// </summary>
-bool playlist_uielement_t::IsProhibited(const node_t * node, uint32_t filterMask) const noexcept
+bool playlist_uielement_t::IsProhibited(const node_t * const node, uint32_t filterMask) const noexcept
 {
     if (node == nullptr)
         return false;
@@ -2128,7 +2162,7 @@ bool playlist_uielement_t::IsProhibited(const node_t * node, uint32_t filterMask
         // A folder should not be removed if it contains at least one playlist that has a removal lock.
         bool FoundLockedPlaylist = false;
 
-        _TreeView.WalkBranch([&](const node_t * child) -> bool
+        _TreeView.WalkBranch([&](const node_t * const child) -> bool
         {
             if (child == nullptr || child->IsFolder)
                 return true;

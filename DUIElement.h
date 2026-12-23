@@ -1,5 +1,5 @@
 
-/** $VER: DUIElement.h (2026.12.18) P. Stuer - Implements Default User Interface support **/
+/** $VER: DUIElement.h (2026.12.23) P. Stuer - Implements Default User Interface support **/
 
 #pragma once
 

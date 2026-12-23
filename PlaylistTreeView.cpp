@@ -1,5 +1,5 @@
 
-/** $VER: PlaylistsTreeView.cpp (2026.12.18) P. Stuer **/
+/** $VER: PlaylistsTreeView.cpp (2026.12.23) P. Stuer **/
 
 #include "pch.h"
 
@@ -12,27 +12,27 @@
 /// <summary>
 /// Gets the text of the specified item.
 /// </summary>
-bool playlist_tree_view_t::GetText(const GUID & id, std::string & text) const noexcept
+bool playlist_tree_view_t::GetNodeText(const GUID & id, std::string & text) const noexcept
 {
     HTREEITEM hItem = FindItem(id);
 
     if (hItem == NULL)
         return false;
 
-    return __super::GetText(hItem, text);
+    return __super::GetItemText(hItem, text);
 }
 
 /// <summary>
-/// Sets the name of the specified item.
+/// Sets the name of the specified node.
 /// </summary>
-bool playlist_tree_view_t::SetName(const GUID & id, const std::string & name) const noexcept
+bool playlist_tree_view_t::SetNodeName(const GUID & id, const std::string & name) const noexcept
 {
     HTREEITEM hItem = FindItem(id);
 
     if (hItem == NULL)
         return false;
 
-    auto Node = (node_t *) GetData(hItem);
+    auto Node = (node_t *) GetItemData(hItem);
 
     if (Node == nullptr)
         return false;
@@ -49,7 +49,7 @@ bool playlist_tree_view_t::SetName(const GUID & id, const std::string & name) co
 /// <summary>
 /// Adds an item.
 /// </summary>
-node_t * playlist_tree_view_t::AddItem(const GUID & parentId, const GUID & insertAfterId, const GUID & id, const std::string & name, bool isFolder, bool isExpanded, bool isFrozen) const noexcept
+node_t * playlist_tree_view_t::AddNode(const GUID & parentId, const GUID & insertAfterId, const GUID & id, const std::string & name, bool isFolder, bool isExpanded, bool isFrozen) const noexcept
 {
     auto Node = new node_t(id, name, isFolder, isFrozen);
 
@@ -80,7 +80,7 @@ node_t * playlist_tree_view_t::AddItem(const GUID & parentId, const GUID & inser
 /// <summary>
 /// Removes the specified item.
 /// </summary>
-bool playlist_tree_view_t::RemoveItem(const GUID & id) const noexcept
+bool playlist_tree_view_t::RemoveNode(const GUID & id) const noexcept
 {
     HTREEITEM hItem = FindItem(id);
 
@@ -93,7 +93,7 @@ bool playlist_tree_view_t::RemoveItem(const GUID & id) const noexcept
 /// <summary>
 /// Selects the specified id.
 /// </summary>
-bool playlist_tree_view_t::SelectItem(const GUID & id) const noexcept
+bool playlist_tree_view_t::SelectNode(const GUID & id) const noexcept
 {
     HTREEITEM hItem = FindItem(id);
 
@@ -106,13 +106,13 @@ bool playlist_tree_view_t::SelectItem(const GUID & id) const noexcept
 /// <summary>
 /// Selects the item with the specified name.
 /// </summary>
-HTREEITEM playlist_tree_view_t::SelectItem(const std::string & name) const noexcept
+bool playlist_tree_view_t::SelectNode(const std::string & name) const noexcept
 {
     HTREEITEM hSelectedItem = NULL;
 
     __super::Walk([&](HTREEITEM hItem, void * context) -> bool
     {
-        auto Node = (const node_t *) GetData(hItem);
+        auto Node = (const node_t * const) GetItemData(hItem);
 
         if ((Node != nullptr) && (Node->Name == name))
         {
@@ -125,7 +125,7 @@ HTREEITEM playlist_tree_view_t::SelectItem(const std::string & name) const noexc
         return true; // Continue walking.
     });
 
-    return hSelectedItem;
+    return (hSelectedItem != NULL);
 }
 
 /// <summary>
@@ -140,7 +140,7 @@ HTREEITEM playlist_tree_view_t::FindItem(const GUID & id) const noexcept
 
     __super::Walk([&](HTREEITEM hItem, void * context) -> bool
     {
-        auto Node = (const node_t *) GetData(hItem);
+        auto Node = (const node_t * const) GetItemData(hItem);
 
         if ((Node != nullptr) && (Node->Id == id))
         {
@@ -156,26 +156,16 @@ HTREEITEM playlist_tree_view_t::FindItem(const GUID & id) const noexcept
 }
 
 /// <summary>
-/// Gets the item at the specified point.
-/// </summary>
-HTREEITEM playlist_tree_view_t::GetHighlightedItem(const POINT & pt) const noexcept
-{
-    auto hItem = __super::GetHighlightedItem(pt);
-
-    return hItem;
-}
-
-/// <summary>
 /// Gets the selected item.
 /// </summary>
-node_t * playlist_tree_view_t::GetSelectedItem() const noexcept
+node_t * playlist_tree_view_t::GetSelectedNode() const noexcept
 {
     auto hItem = __super::GetSelectedItem();
 
     if (hItem == NULL)
         return nullptr;
 
-    auto Node = (node_t *) GetData(hItem);
+    auto Node = (node_t *) GetItemData(hItem);
 
     return Node;
 }
@@ -183,21 +173,21 @@ node_t * playlist_tree_view_t::GetSelectedItem() const noexcept
 /// <summary>
 /// Refreshes the specified item.
 /// </summary>
-HTREEITEM playlist_tree_view_t::RefreshItem(const GUID & id) const noexcept
+bool playlist_tree_view_t::RefreshNode(const GUID & id) const noexcept
 {
     HTREEITEM hItem = FindItem(id);
 
     if (hItem == NULL)
-        return hItem;
+        return false;
 
-    auto Node = (node_t *) GetData(hItem);
+    auto Node = (node_t *) GetItemData(hItem);
 
     if (Node != nullptr)
         Node->FormattedText.clear();
 
     __super::RefreshItem(hItem);
 
-    return hItem;
+    return true;
 }
 
 /// <summary>
@@ -212,7 +202,7 @@ bool playlist_tree_view_t::IsExpanded(const GUID & id) const noexcept
 
     UINT State = 0;
 
-    if (!GetState(hItem, State))
+    if (!GetItemState(hItem, State))
         return false;
 
     return ((State & TVIS_EXPANDED) == TVIS_EXPANDED);
@@ -239,7 +229,7 @@ bool playlist_tree_view_t::AllowDrop(DropZone dropZone) noexcept
     if (_hDropTarget == NULL)
         return false;
 
-    auto Node = (const node_t *) GetData(_hDropTarget);
+    auto Node = (const node_t * const) GetItemData(_hDropTarget);
 
     if (Node == nullptr)
         return false;
@@ -250,7 +240,7 @@ bool playlist_tree_view_t::AllowDrop(DropZone dropZone) noexcept
 /// <summary>
 /// Draws a treeview item.
 /// </summary>
-void playlist_tree_view_t::DrawItem(HDC hDC, HTREEITEM hItem, int level, int scrollX, const RECT & rcItem, HIMAGELIST imageList, uint32_t imageWidth, bool hasFolders, bool isHot, bool isFocused, bool isDragImage) const noexcept
+void playlist_tree_view_t::DrawNode(HDC hDC, HTREEITEM hItem, int level, int scrollX, const RECT & rcItem, HIMAGELIST imageList, uint32_t imageWidth, bool hasFolders, bool isHot, bool isFocused, bool isDragImage) const noexcept
 {
     const auto HasFocus = (::GetFocus() == Get());
 
@@ -427,5 +417,5 @@ void playlist_tree_view_t::DrawDragImage(HDC hDC, HTREEITEM hItem, const RECT & 
 
     ::FillRect(hDC, &rcItem, _Theme.GetWindowBrush());
 
-    DrawItem(hDC, hItem, 0, 0, rcItem, hImageList, (uint32_t) IconWidth, false, false, false, true);
+    DrawNode(hDC, hItem, 0, 0, rcItem, hImageList, (uint32_t) IconWidth, false, false, false, true);
 }

@@ -1,5 +1,5 @@
 
-/** $VER: TreeView.h (2026.12.21) P. Stuer **/
+/** $VER: TreeView.h (2026.12.23) P. Stuer **/
 
 #pragma once
 
@@ -40,13 +40,13 @@ public:
 
     HTREEITEM AddItem(HTREEITEM hParent, HTREEITEM hInsertAfter, UINT state, const void * data) const noexcept;
 
-    bool GetText(HTREEITEM hItem, std::string & text) const noexcept;
-    bool GetText(HTREEITEM hItem, std::wstring & text) const noexcept;
-    bool GetState(HTREEITEM hItem, UINT & state) const noexcept;
-    void * GetData(HTREEITEM hItem) const noexcept;
+    bool GetItemText(HTREEITEM hItem, std::string & text) const noexcept;
+    bool GetItemText(HTREEITEM hItem, std::wstring & text) const noexcept;
+    bool GetItemState(HTREEITEM hItem, UINT & state) const noexcept;
+    void * GetItemData(HTREEITEM hItem) const noexcept;
 
-    bool SetText(HTREEITEM hItem, const std::string & text) const noexcept;
-    bool SetState(HTREEITEM hItem, UINT state, UINT stateMask) const noexcept;
+    bool SetItemText(HTREEITEM hItem, const std::string & text) const noexcept;
+    bool SetItemState(HTREEITEM hItem, UINT state, UINT stateMask) const noexcept;
 
     bool SelectItem(HTREEITEM hTreeItem) const noexcept
     {
