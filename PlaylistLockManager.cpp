@@ -66,7 +66,7 @@ public:
         {
             HRESULT hr = UnlockPlaylist(id);
 
-            if (!SUCCEEDED(hr))
+            if (FAILED(hr))
                 return hr; // Already locked but not by me.
         }
 

@@ -617,7 +617,7 @@ private:
 
         HRESULT hr = title_formatter_t::Evaluate(Image._FilePath, nullptr, GUID_NULL, Text);
 
-        if (!SUCCEEDED(hr))
+        if (FAILED(hr))
             Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to evaluate \"%s\": 0x%08X", Image._FilePath.c_str(), hr);
 
         const auto FilePath = SUCCEEDED(hr) ? Text.c_str() : Image._FilePath;

@@ -74,19 +74,19 @@ HRESULT wic_t_impl::Load(const uint8_t * data, size_t size, IWICBitmapFrameDecod
 
     HRESULT hr = _Factory->CreateStream(&Stream);
 
-    if (!SUCCEEDED(hr))
+    if (FAILED(hr))
         return hr;
 
     hr = Stream->InitializeFromMemory((BYTE *) data, (DWORD) size);
 
     ComPtr<IWICBitmapDecoder> Decoder;
 
-    if (!SUCCEEDED(hr))
+    if (FAILED(hr))
         return hr;
 
     hr = _Factory->CreateDecoderFromStream(Stream.Get(), nullptr, WICDecodeMetadataCacheOnDemand, Decoder.ReleaseAndGetAddressOf());
 
-    if (!SUCCEEDED(hr))
+    if (FAILED(hr))
         return hr;
 
     hr = Decoder->GetFrame(0, frame);
@@ -106,7 +106,7 @@ HRESULT wic_t_impl::Load(const std::wstring & filePath, IWICBitmapFrameDecode **
 
     HRESULT hr = _Factory->CreateDecoderFromFilename(filePath.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, Decoder.ReleaseAndGetAddressOf());
 
-    if (!SUCCEEDED(hr))
+    if (FAILED(hr))
         return hr;
 
     hr = Decoder->GetFrame(0, frame);
@@ -126,7 +126,7 @@ HRESULT wic_t_impl::Load(const std::wstring & filePath, UINT targetWidth, UINT t
 
     HRESULT hr = Load(filePath, &Frame);
 
-    if (!SUCCEEDED(hr))
+    if (FAILED(hr))
         return hr;
 
     ComPtr<IWICBitmapScaler> Scaler;
@@ -139,7 +139,7 @@ HRESULT wic_t_impl::Load(const std::wstring & filePath, UINT targetWidth, UINT t
 
     hr = GetFormatConverter(Scaler.Get(), Converter.ReleaseAndGetAddressOf());
 
-    if (!SUCCEEDED(hr))
+    if (FAILED(hr))
         return hr;
 
     UINT Width = 0;
@@ -147,7 +147,7 @@ HRESULT wic_t_impl::Load(const std::wstring & filePath, UINT targetWidth, UINT t
 
     hr = Converter->GetSize(&Width, &Height);
 
-    if (!SUCCEEDED(hr))
+    if (FAILED(hr))
         return hr;
 
     const BITMAPINFO bmi
@@ -182,7 +182,7 @@ HRESULT wic_t_impl::Load(const std::wstring & filePath, UINT targetWidth, UINT t
 
     hr = Converter->CopyPixels(nullptr, Stride, BufferSize, Bits);
 
-    if (!SUCCEEDED(hr))
+    if (FAILED(hr))
     {
         ::DeleteObject(hDIB);
 
@@ -205,12 +205,12 @@ HRESULT wic_t_impl::GetBitsPerPixel(const WICPixelFormatGUID & pixelFormat, UINT
 
     ComPtr<IWICPixelFormatInfo> PixelFormatInfo;
 
-    if (!SUCCEEDED(hr))
+    if (FAILED(hr))
         return hr;
 
     hr = ComponentInfo->QueryInterface(__uuidof(IWICPixelFormatInfo), (void **) PixelFormatInfo.ReleaseAndGetAddressOf());
 
-    if (!SUCCEEDED(hr))
+    if (FAILED(hr))
         return hr;
 
     hr = PixelFormatInfo->GetBitsPerPixel(&bitsPerPixel);
@@ -226,7 +226,7 @@ HRESULT wic_t_impl::GetFormatConverter(IWICBitmapSource * bitmapSource, IWICForm
     // Convert the format of the frame to 32bppPBGRA.
     HRESULT hr = _Factory->CreateFormatConverter(formatConverter);
 
-    if (!SUCCEEDED(hr))
+    if (FAILED(hr))
         return hr;
 
     hr = (*formatConverter)->Initialize(bitmapSource, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0.f, WICBitmapPaletteTypeCustom);

@@ -153,7 +153,7 @@ void playlist_uielement_t::OnDestroy() noexcept
         {
             HRESULT hr = ::RevokeDragDrop(m_hWnd);
 
-            if (!SUCCEEDED(hr))
+            if (FAILED(hr))
                 Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to revoke drop target: 0x%08X.", hr);
         }
 
@@ -258,7 +258,7 @@ void playlist_uielement_t::OnCommand(UINT notifyCode, int id, CWindow wnd) noexc
         {
             HRESULT hr = _FolderManager->CreateFolder();
 
-            if (!SUCCEEDED(hr))
+            if (FAILED(hr))
                 Log.AtError().Write(STR_COMPONENT_BASENAME " failed to create folder: 0x%08X.", hr);
 
             return;
@@ -780,7 +780,7 @@ LRESULT playlist_uielement_t::OnGetDisplayInfo(NMHDR * nmhd) noexcept
 
             HRESULT hr = title_formatter_t::Evaluate(_State._TextFormat, &_TreeView, Node->Id, Text);
 
-            if (!SUCCEEDED(hr))
+            if (FAILED(hr))
                 return FALSE;
 
             Node->FormattedText = msc::UTF8ToWide(Text.c_str());
@@ -1047,7 +1047,7 @@ LRESULT playlist_uielement_t::OnGetInfoTip(NMHDR * nmhd) noexcept
 
     HRESULT hr = title_formatter_t::Evaluate(_State._ToolTipFormat, &_TreeView, Node->Id, Text);
 
-    if (!SUCCEEDED(hr))
+    if (FAILED(hr))
         return 0; // Return value ignored
 
     ::wcscpy_s(nmgi->pszText, (rsize_t) nmgi->cchTextMax, msc::UTF8ToWide(Text.c_str()).c_str());
@@ -1928,7 +1928,7 @@ void playlist_uielement_t::Refresh() noexcept
 
     HRESULT hr = InitImageList();
 
-    if (!SUCCEEDED(hr))
+    if (FAILED(hr))
         Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to initialize image list: 0x%08X.", hr);
 
     _TreeView.RefreshAllItems();
@@ -2069,7 +2069,7 @@ HRESULT playlist_uielement_t::InitImageList() noexcept
 
             HRESULT hr = title_formatter_t::Evaluate(Image._FilePath, nullptr, GUID_NULL, Text);
 
-            if (!SUCCEEDED(hr))
+            if (FAILED(hr))
                 Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to evaluate \"%s\": 0x%08X", Image._FilePath.c_str(), hr);
 
             const auto FilePath = SUCCEEDED(hr) ? Text.c_str() : Image._FilePath;
@@ -2133,14 +2133,14 @@ void playlist_uielement_t::ModifyFilterMask(uint32_t newFilterMask) const noexce
     {
         HRESULT hr = _LockManager->LockPlaylist(Node->Id, FilterMask);
 
-        if (!SUCCEEDED(hr))
+        if (FAILED(hr))
             Log.AtError().Write(STR_COMPONENT_BASENAME " failed to lock playlist %d: 0x%08X.", Index, hr);
     }
     else
     {
         HRESULT hr = _LockManager->UnlockPlaylist(Node->Id);
 
-        if (!SUCCEEDED(hr))
+        if (FAILED(hr))
             Log.AtError().Write(STR_COMPONENT_BASENAME " failed to unlock playlist %d: 0x%08X.", Index, hr);
     }
 }
@@ -2353,17 +2353,17 @@ HRESULT playlist_uielement_t::AttachAutoComplete(HWND hEdit) noexcept
 
     HRESULT hr = ::CoCreateInstance(CLSID_AutoComplete, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&ac));
 
-    if (!SUCCEEDED(hr))
+    if (FAILED(hr))
         return hr;
 
     hr = ::SHAutoComplete(_EditBox, 0); // TODO: Use IAutoComplete2 for more control.
 
-    if (!SUCCEEDED(hr))
+    if (FAILED(hr))
         return hr;
 
     hr = ac->Init(_EditBox, _StringEnumerator.get(), nullptr, nullptr);
 
-    if (!SUCCEEDED(hr))
+    if (FAILED(hr))
         return hr;
 
     CComPtr<IAutoComplete2> ac2;
@@ -2374,12 +2374,12 @@ HRESULT playlist_uielement_t::AttachAutoComplete(HWND hEdit) noexcept
     {
         hr = ac2->SetOptions(ACO_AUTOSUGGEST | ACO_UPDOWNKEYDROPSLIST | ACO_NOPREFIXFILTERING);
 
-        if (!SUCCEEDED(hr))
+        if (FAILED(hr))
             Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to set auto complete options: 0x%08X.", hr);
 
         hr = ac2->QueryInterface(IID_PPV_ARGS(&_ACDropDown));
 
-        if (!SUCCEEDED(hr))
+        if (FAILED(hr))
             Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to get IAutoCompleteDropDown interface: 0x%08X.", hr);
     }
     else

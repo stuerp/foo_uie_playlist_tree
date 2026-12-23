@@ -22,7 +22,7 @@ public:
     {
         HRESULT hr = ::CoCreateInstance(CLSID_DragDropHelper, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&_DragDropHelper));
 
-        if (!SUCCEEDED(hr))
+        if (FAILED(hr))
             Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to create shell drag/drop helper: 0x%08X", hr);
     }
 

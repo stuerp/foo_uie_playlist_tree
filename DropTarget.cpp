@@ -145,7 +145,7 @@ void drop_target_t::ExamineDataObject(IDataObject * dataObject) const
 
     HRESULT hr = dataObject->EnumFormatEtc(DATADIR_GET, &EnumFORMATETC);
 
-    if (!SUCCEEDED(hr))
+    if (FAILED(hr))
         return;
 
     FORMATETC fmt = { };
