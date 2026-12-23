@@ -1,5 +1,5 @@
 
-/** $VER: Log.cpp (2026.07.06) P. Stuer - Another logger implementation **/
+/** $VER: Log.cpp (2026.12.23) P. Stuer - Another logger implementation **/
 
 #include "pch.h"
 
@@ -7,35 +7,37 @@
 
 #pragma hdrstop
 
-class NullLog : public ILog
+class null_log_t : public ilog_t
 {
 public:
-    NullLog() = default;
+    null_log_t() = default;
 
-    NullLog(const NullLog &) = delete;
-    NullLog(const NullLog &&) = delete;
+    null_log_t(const null_log_t &) = delete;
+    null_log_t(null_log_t &&) = delete;
 
-    NullLog & operator=(const NullLog &) = delete;
-    NullLog & operator=(NullLog &&) = delete;
+    null_log_t & operator=(const null_log_t &) = delete;
+    null_log_t & operator=(null_log_t &&) = delete;
 
-    virtual ~NullLog() final = default;
+    virtual ~null_log_t() final = default;
 
-    ILog & SetLevel(LogLevel level) noexcept override final { return *this; }
+    ilog_t & SetLevel(LogLevel level) noexcept override final { return *this; }
     LogLevel GetLevel() const noexcept override final { return LogLevel::Never; }
 
-    ILog & AtFatal() noexcept override final { return *this; }
-    ILog & AtError() noexcept override final { return *this; }
-    ILog & AtWarn() noexcept override final { return *this; }
-    ILog & AtInfo() noexcept override final { return *this; }
-    ILog & AtDebug() noexcept override final { return *this; }
-    ILog & AtTrace() noexcept override final { return *this; }
-    ILog & Write(const char * format, ... ) noexcept override final { return *this; }
-    ILog & Write(const char * format, va_list args) noexcept override final { return *this; }
+    ilog_t & AtFatal() noexcept override final { return *this; }
+    ilog_t & AtError() noexcept override final { return *this; }
+    ilog_t & AtWarn() noexcept override final { return *this; }
+    ilog_t & AtInfo() noexcept override final { return *this; }
+    ilog_t & AtDebug() noexcept override final { return *this; }
+    ilog_t & AtTrace() noexcept override final { return *this; }
+
+    ilog_t & Write(const char * format, ... ) noexcept override final { return *this; }
+    ilog_t & Write(const char * format, va_list args) noexcept override final { return *this; }
 };
 
-ILog & Null = * new NullLog();
+static null_log_t _Null;
+ilog_t & Null = _Null;
 
-class log_impl_t : public ILog
+class log_impl_t : public ilog_t
 {
 public:
 #ifdef _DEBUG
@@ -45,65 +47,72 @@ public:
 #endif
 
     log_impl_t(const log_impl_t &) = delete;
-    log_impl_t(const log_impl_t &&) = delete;
+    log_impl_t(log_impl_t &&) = delete;
 
     log_impl_t & operator=(const log_impl_t &) = delete;
     log_impl_t & operator=(log_impl_t &&) = delete;
 
     virtual ~log_impl_t() final = default;
 
-    ILog & SetLevel(LogLevel level) noexcept override final
+    ilog_t & SetLevel(LogLevel level) noexcept override final
     {
-        _Level = level;
+        if ((level < LogLevel::Never) || (level > LogLevel::Always))
+            level = LogLevel::Info;
+
+        _Level.store(level, std::memory_order_relaxed);
 
         return *this;
     }
 
     LogLevel GetLevel() const noexcept override final
     {
-        return _Level;
+        return _Level.load(std::memory_order_relaxed);
     }
 
-    ILog & AtFatal() noexcept override final
+    ilog_t & AtFatal() noexcept override final
     {
-        return (_Level >= LogLevel::Fatal) ? *this : Null;
+        return (_Level.load(std::memory_order_relaxed) >= LogLevel::Fatal) ? *this : Null;
     }
 
-    ILog & AtError() noexcept override final
+    ilog_t & AtError() noexcept override final
     {
-        return (_Level >= LogLevel::Error) ? *this : Null;
+        return (_Level.load(std::memory_order_relaxed) >= LogLevel::Error) ? *this : Null;
     }
 
-    ILog & AtWarn() noexcept override final
+    ilog_t & AtWarn() noexcept override final
     {
-        return (_Level >= LogLevel::Warn) ? *this : Null;
+        return (_Level.load(std::memory_order_relaxed) >= LogLevel::Warn) ? *this : Null;
     }
 
-    ILog & AtInfo() noexcept override final
+    ilog_t & AtInfo() noexcept override final
     {
-        return (_Level >= LogLevel::Info) ? *this : Null;
+        return (_Level.load(std::memory_order_relaxed) >= LogLevel::Info) ? *this : Null;
     }
 
-    ILog & AtDebug() noexcept override final
+    ilog_t & AtDebug() noexcept override final
     {
-        return (_Level >= LogLevel::Debug) ? *this : Null;
+        return (_Level.load(std::memory_order_relaxed) >= LogLevel::Debug) ? *this : Null;
     }
 
-    ILog & AtTrace() noexcept override final
+    ilog_t & AtTrace() noexcept override final
     {
-        return (_Level >= LogLevel::Trace) ? *this : Null;
+        return (_Level.load(std::memory_order_relaxed) >= LogLevel::Trace) ? *this : Null;
     }
 
-    ILog & Write(const char * format, ... ) noexcept override final
+    ilog_t & Write(const char * format, ... ) noexcept override final
     {
         va_list args;
 
         va_start(args, format);
 
-        return Write(format, args);
+        Write(format, args);
+
+        va_end(args);
+
+        return *this;
     }
 
-    ILog & Write(const char * format, va_list args) noexcept override final
+    ilog_t & Write(const char * format, va_list args) noexcept override final
     {
         char Line[1024] = { };
 
@@ -114,9 +123,10 @@ public:
     }
 
 private:
-    LogLevel _Level;
+    std::atomic<LogLevel> _Level;
 };
 
-ILog & Log = * new log_impl_t();
+static log_impl_t _LogImpl;
+ilog_t & Log = _LogImpl;
 
 cfg_var_modern::cfg_int CfgLogLevel({ 0x69c81c2e, 0xcb50, 0x4bd7, { 0x96, 0xde, 0xe8, 0x9f, 0x59, 0xc6, 0x11, 0x22 } }, LogLevel::Debug);

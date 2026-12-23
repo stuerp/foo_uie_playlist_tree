@@ -1,5 +1,5 @@
 
-/** $VER: Log.h (2025.09.29) **/
+/** $VER: Log.h (2026.12.23) **/
 
 #pragma once
 
@@ -14,34 +14,39 @@ enum LogLevel
     Debug,      // Detailed information useful for debugging.
     Trace,      // Very detailed information used to trace execution.
 
-    Always      // Enables all logging
+    Always,     // Enables all logging
+
+    Min = Never,
+    Max = Always,
 };
 
-class ILog
+class ilog_t
 {
 public:
-    ILog() = default;
+    ilog_t() = default;
 
-    ILog(const ILog &) = delete;
-    ILog(const ILog &&) = delete;
-    ILog & operator=(const ILog &) = delete;
-    ILog & operator=(ILog &&) = delete;
+    ilog_t(const ilog_t &) = delete;
+    ilog_t(ilog_t &&) = delete;
 
-    virtual ~ILog() = default;
+    ilog_t & operator=(const ilog_t &) = delete;
+    ilog_t & operator=(ilog_t &&) = delete;
 
-    virtual ILog & SetLevel(LogLevel level) noexcept = 0;
+    virtual ~ilog_t() = default;
+
+    virtual ilog_t & SetLevel(LogLevel level) noexcept = 0;
     virtual LogLevel GetLevel() const noexcept = 0;
 
-    virtual ILog & AtFatal() noexcept = 0;
-    virtual ILog & AtError() noexcept = 0;
-    virtual ILog & AtWarn() noexcept = 0;
-    virtual ILog & AtInfo() noexcept = 0;
-    virtual ILog & AtDebug() noexcept = 0;
-    virtual ILog & AtTrace() noexcept = 0;
-    virtual ILog & Write(const char * format, ... ) noexcept = 0;
-    virtual ILog & Write(const char * format, va_list args) noexcept = 0;
+    virtual ilog_t & AtFatal() noexcept = 0;
+    virtual ilog_t & AtError() noexcept = 0;
+    virtual ilog_t & AtWarn() noexcept = 0;
+    virtual ilog_t & AtInfo() noexcept = 0;
+    virtual ilog_t & AtDebug() noexcept = 0;
+    virtual ilog_t & AtTrace() noexcept = 0;
+
+    virtual ilog_t & Write(const char * format, ... ) noexcept = 0;
+    virtual ilog_t & Write(const char * format, va_list args) noexcept = 0;
 };
 
-extern ILog & Log;
+extern ilog_t & Log;
 
 extern cfg_var_modern::cfg_int CfgLogLevel;
