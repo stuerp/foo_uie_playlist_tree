@@ -1,12 +1,11 @@
 
-/** $VER: TitleFormat.h (2026.08.14) P. Stuer - Implements a custom hook to expand title formatting **/
+/** $VER: TitleFormat.h (2026.12.23) P. Stuer - Implements a custom hook to expand title formatting **/
 
 #pragma once
 
-#include <SDKDDKVer.h>
-
 #define NOMINMAX
 
+#include <SDKDDKVer.h>
 #include <Windows.h>
 
 #undef ExpandEnvironmentStrings
@@ -20,8 +19,6 @@
 
 #include "FolderManager.h"
 #include "PlaylistTreeView.h"
-
-using namespace msc;
 
 /// <summary>
 /// Implements a title formatter.
@@ -56,7 +53,7 @@ public:
     }
 
 private:
-    static const std::string ExpandEnvironmentStrings(const std::string & src) noexcept;
+    static std::string ExpandEnvironmentStrings(const std::string & src) noexcept;
 
     double GetPlaylistDuration(size_t index) const noexcept;
     t_filesize GetPlaylistSize(size_t index) const noexcept;
@@ -67,6 +64,12 @@ private:
 
     const playlist_tree_view_t * _TreeView;
     const GUID & _Id;
+
+    mutable bool _IsDurationCached = false;
+    mutable double _CachedDuration = 0.;
+
+    mutable bool _IsSizeCached = false;
+    mutable t_filesize _CachedSize = 0;
 
     locale_t _Locale;
 };
