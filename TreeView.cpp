@@ -125,7 +125,7 @@ void tree_view_t::Redraw() const noexcept
 /// </summary>
 bool tree_view_t::RedrawItem(HTREEITEM hItem) const noexcept
 {
-    RECT rc = { };
+    RECT rc;
 
     if (!TreeView_GetItemRect(_hTreeView, hItem, &rc, FALSE))
         return false;
@@ -267,13 +267,13 @@ void tree_view_t::MoveItem(HTREEITEM hPivotItem, HTREEITEM hChildItem, DropZone 
 /// </summary>
 HTREEITEM tree_view_t::GetHighlightedItem(const POINT & pt) const noexcept
 {
-    TVHITTESTINFO ht = { .pt = pt };
+    TVHITTESTINFO tvhi = { .pt = pt };
 
-    ::ScreenToClient(_hTreeView, &ht.pt);
+    ::ScreenToClient(_hTreeView, &tvhi.pt);
 
-    auto hItem = TreeView_HitTest(_hTreeView, &ht);
+    const auto hHitItem = TreeView_HitTest(_hTreeView, &tvhi);
 
-    return hItem;
+    return hHitItem;
 }
 
 /// <summary>
@@ -468,7 +468,7 @@ void tree_view_t::DragMove(const POINT & point) noexcept
 
     if ((_hDropTarget != NULL) && (_hDropTarget != _hDragSource))
     {
-        RECT rc = { };
+        RECT rc;
 
         if (TreeView_GetItemRect(_hTreeView, _hDropTarget, &rc, TRUE))
         {

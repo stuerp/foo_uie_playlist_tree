@@ -5,7 +5,6 @@
 
 #include "TreeView.h"
 #include "Node.h"
-#include "Log.h"
 
 #pragma warning(push)
 #pragma warning(disable: 4868) // compiler may not enforce left-to-right evaluation order in braced initializer list

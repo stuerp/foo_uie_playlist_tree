@@ -256,14 +256,14 @@ void playlist_tree_view_t::DrawNode(HDC hDC, HTREEITEM hItem, int level, int scr
         .cchTextMax = _countof(Text),
     };
 
-    TreeView_GetItem(Get(), &tvi);
+    if (!TreeView_GetItem(Get(), &tvi))
+        return;
 
     const auto IsSelected    = ((tvi.state & TVIS_SELECTED)    != 0) & !isDragImage;
     const auto IsHighlighted = ((tvi.state & TVIS_DROPHILITED) != 0) & !isDragImage;
 
     // Calculate the start position of the item content.
-
-const auto Indent = TreeView_GetIndent(Get());
+    const auto Indent = TreeView_GetIndent(Get());
 
     RECT rc = rcItem;
 
@@ -275,7 +275,8 @@ const auto Indent = TreeView_GetIndent(Get());
     // Get bounding rectangle of the item text.
     RECT rcText;
 
-    TreeView_GetItemRect(Get(), hItem, &rcText, TRUE);
+    if (!TreeView_GetItemRect(Get(), hItem, &rcText, TRUE))
+        return;
 
     const LONG TextWidth  = rcText.right  - rcText.left;
     const LONG TextHeight = rcText.bottom - rcText.top;
@@ -291,20 +292,23 @@ const auto Indent = TreeView_GetIndent(Get());
             if (_hThemeTreeView)
                 ::GetThemePartSize(_hThemeTreeView, NULL, TVP_GLYPH, GLPS_CLOSED, NULL, TS_TRUE, &GlyphSize);
 
-            RECT rcChevron = { rc.left, rc.top, rcChevron.left + GlyphSize.cx, rc.bottom };
+            // Center the chevron inside the indentation area.
+            const LONG ChevronWidth = TextHeight;
+
+            RECT rcChevron = { rc.left, rc.top, rc.left + ChevronWidth, rc.bottom };
 
             const auto hOldFont = ::SelectObject(hDC, _Theme.GetIconFont());
 
-        //  const wchar_t * ChevronLeft  = L"\uE76B";
+         // const wchar_t * ChevronLeft  = L"\uE76B";
             const wchar_t * ChevronRight = L"\uE76C";
             const wchar_t * ChevronDown  = L"\uE70D";
-        //  const wchar_t * ChevronUp    = L"\uE70E";
+         // const wchar_t * ChevronUp    = L"\uE70E";
 
             const DTTOPTS Options =
             {
-                .dwSize = sizeof(Options),
+                .dwSize  = sizeof(Options),
                 .dwFlags = DTT_TEXTCOLOR,
-                .crText = _Theme.GetWindowTextColor()
+                .crText  = _Theme.GetWindowTextColor()
             };
 
             constexpr DWORD Flags = DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX;
@@ -314,6 +318,7 @@ const auto Indent = TreeView_GetIndent(Get());
             ::SelectObject(hDC, hOldFont);
         }
 
+        // Move the left coordinate of the rectangle past the chevron.
         rc.left += TextHeight;
     }
 
@@ -358,6 +363,7 @@ const auto Indent = TreeView_GetIndent(Get());
 
         ::ImageList_Draw(imageList, tvi.iImage, hDC, rc.left + dx, rc.top + dy, ILD_TRANSPARENT);
 
+        // Move the left coordinate of the rectangle past the image.
         rc.left += ImageWidth;
     }
 
@@ -367,9 +373,9 @@ const auto Indent = TreeView_GetIndent(Get());
 
         const DTTOPTS Options =
         {
-            .dwSize = sizeof(Options),
+            .dwSize  = sizeof(Options),
             .dwFlags = DTT_TEXTCOLOR,
-            .crText = Color
+            .crText  = Color
         };
 
         rc.right = rc.left + TextWidth;
