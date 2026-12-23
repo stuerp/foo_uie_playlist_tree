@@ -82,9 +82,9 @@ To create the component first build the x86, x64 and/or ARMEC64 configuration.
 
 ## Change Log
 
-v1.6.0.0-alpha3, 2026-12-xx2
+v1.6.0.0-alpha3, 2026-12-xx
 
--
+- Improved: Optimized the title formatter code used by the formatted node texts and tooltips.
 
 ## Acknowledgements / Credits
 

@@ -75,10 +75,14 @@ public:
     /// </summary>
     virtual void apply() final
     {
-        if (_State == nullptr)
-            return;
+        {
+            auto * State = shared_state_t::Instance().Get();
 
-        *_State = _NewState;
+            if (State == nullptr)
+                return;
+
+            *State = _NewState;
+        }
 
         auto CurrentElement = _UIElementTracker.GetCurrent();
 
@@ -93,9 +97,6 @@ public:
     /// </summary>
     virtual void reset() final
     {
-        if (_State == nullptr)
-            return;
-
         _NewState.Reset();
 
         InitializeControls();
@@ -157,13 +158,17 @@ private:
             { IDC_LOG_LEVEL, "Sets the verbosity of the log information that gets written to the console." },
         };
 
-        _State = shared_state_t::Instance().Get();
-
-        if (_State == nullptr)
         {
-            Log.AtError().Write(STR_COMPONENT_NAME " is not able to show preferences: Protocol error.");
+            const auto * State = shared_state_t::Instance().Get();
 
-            return TRUE;
+            if (State == nullptr)
+            {
+                Log.AtError().Write(STR_COMPONENT_NAME " is not able to show preferences: Protocol error.");
+
+                return TRUE;
+            }
+
+            _NewState = *State;
         }
 
         _Theme.Initialize(m_hWnd, true);
@@ -191,8 +196,6 @@ private:
         }
 
         _DarkMode.AddDialogWithControls(*this);
-
-        _NewState = *_State;
 
         InitializeControls();
 
@@ -544,18 +547,20 @@ private:
     /// </summary>
     bool HasChanged() noexcept
     {
-        if (_State == nullptr)
+        const auto * State = shared_state_t::Instance().Get();
+
+        if (State == nullptr)
             return false;
 
         // Text Format
         {
-            if (_NewState._TextFormat != _State->_TextFormat)
+            if (_NewState._TextFormat != State->_TextFormat)
                 return true;
         }
 
         // Text Format
         {
-            if (_NewState._ToolTipFormat != _State->_ToolTipFormat)
+            if (_NewState._ToolTipFormat != State->_ToolTipFormat)
                 return true;
         }
 
@@ -563,7 +568,7 @@ private:
         {
             for (size_t i = 0; i < (size_t) ItemImage::Count; ++i)
             {
-                const auto & OldImage = _State->_Images[i];
+                const auto & OldImage = State->_Images[i];
                 const auto & NewImage = _NewState._Images[i];
 
                 if (NewImage._FilePath != OldImage._FilePath || NewImage._IconIndex != OldImage._IconIndex)
@@ -573,25 +578,25 @@ private:
 
         // Image Size
         {
-            if (_NewState._ImageSize != _State->_ImageSize)
+            if (_NewState._ImageSize != State->_ImageSize)
                 return true;
         }
 
         // Quick Search
         {
-            if (_NewState._UseQuickSearch != _State->_UseQuickSearch)
+            if (_NewState._UseQuickSearch != State->_UseQuickSearch)
                 return true;
         }
 
         // Horizontal scrollbar
         {
-            if (_NewState._UseHorizontalScrollbar != _State->_UseHorizontalScrollbar)
+            if (_NewState._UseHorizontalScrollbar != State->_UseHorizontalScrollbar)
                 return true;
         }
 
         // Expand drop target
         {
-            if (_NewState._ExpandDropTarget != _State->_ExpandDropTarget)
+            if (_NewState._ExpandDropTarget != State->_ExpandDropTarget)
                 return true;
         }
 
@@ -701,7 +706,6 @@ private:
     size_t _SelectedImage = 0;
     bool _IgnoreNotifications = false;
 
-    state_t * _State = nullptr;
     state_t _NewState;
 
     std::string _ImageListFilePath; // The file path of the last loaded image list.
