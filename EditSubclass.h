@@ -1,5 +1,5 @@
 
-/** $VER: EditSubclass.h (2026.12.18) P. Stuer **/
+/** $VER: EditSubclass.h (2026.12.23) P. Stuer **/
 
 #pragma once
 
@@ -7,6 +7,9 @@
 
 #include <SDKDDKVer.h>
 #include <Windows.h>
+#include <CommCtrl.h>
+
+#pragma comment(lib, "Comctl32.lib")
 
 /// <summary>
 /// Subclasses an Edit control.
@@ -24,9 +27,11 @@ public:
         if (hWnd == NULL)
             return;
 
-        ::SetWindowLongPtrW(hWnd, GWLP_USERDATA, (LONG_PTR) this);
+        if ((_hWnd != NULL) && (_hWnd != hWnd))
+            return;
 
-        _OldWndProc = (WNDPROC) ::SetWindowLongPtrW(hWnd, GWLP_WNDPROC, (LONG_PTR) &edit_subclass_t::WndProc);
+        if (::SetWindowSubclass(hWnd, &edit_subclass_t::WndProc, 0, (DWORD_PTR) this))
+            _hWnd = hWnd;
     }
 
     /// <summary>
@@ -34,32 +39,28 @@ public:
     /// </summary>
     void Detach(HWND hWnd)
     {
-        if (hWnd == NULL)
+        if ((hWnd == NULL) || (_hWnd != hWnd))
             return;
 
-        (WNDPROC) ::SetWindowLongPtrW(hWnd, GWLP_WNDPROC, (LONG_PTR) _OldWndProc);
-
-        ::SetWindowLongPtrW(hWnd, GWLP_USERDATA, (LONG_PTR) nullptr);
+        if (::RemoveWindowSubclass(hWnd, &edit_subclass_t::WndProc, 0))
+            _hWnd = NULL;
     }
 
 private:
-    static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
+    static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR uIdSubclass, DWORD_PTR dwRefData)
     {
-        const auto This = (edit_subclass_t *) ::GetWindowLongPtrW(hWnd, GWLP_USERDATA);
-
-        if ((This == nullptr) || (This->_OldWndProc == nullptr))
-            return ::DefWindowProcW(hWnd, msg, wParam, lParam);
+        const auto This = (edit_subclass_t *) dwRefData;
 
         if (msg == WM_GETDLGCODE)
-            // Request all keys so the Edit control doesn't swallow Enter/Escape. We need it to control the AutoComplete drop down.
-            return DLGC_WANTALLKEYS | ::CallWindowProcW(This->_OldWndProc, hWnd, msg, wParam, lParam);
+            // Request all keyboard input so the Edit control doesn't swallow Enter/Escape. We need it to control the AutoComplete drop down.
+            return DLGC_WANTALLKEYS | ::DefSubclassProc(hWnd, msg, wParam, lParam);
 
         if (msg == WM_NCDESTROY)
             This->Detach(hWnd);
 
-        return ::CallWindowProcW(This->_OldWndProc, hWnd, msg, wParam, lParam);
+        return ::DefSubclassProc(hWnd, msg, wParam, lParam);
     }
 
 private:
-    WNDPROC _OldWndProc = nullptr;
+    HWND _hWnd = NULL;
 };
