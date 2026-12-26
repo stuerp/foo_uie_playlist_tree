@@ -1,5 +1,5 @@
 
-/** $VER: PlaylistsUIElement.h (2026.12.23) P. Stuer **/
+/** $VER: PlaylistsUIElement.h (2026.12.26) P. Stuer **/
 
 #pragma once
 
@@ -44,7 +44,7 @@ public:
 
 protected:
     void SetConfiguration(const char * data, size_t size) noexcept;
-    std::string GetConfiguration() const noexcept;
+    std::string GetConfiguration(bool format) const noexcept;
 
     /// <summary>
     /// Work-around for ColumnsUI.
@@ -191,10 +191,10 @@ private:
 
     #pragma endregion
 
-    void FromJSON(const json & object) noexcept;
-    void FromJSON(const json & object, const GUID & parentId) noexcept;
+    void DeserializeNodes(const json & object) noexcept;
+    void DeserializeNodes(const json & object, const GUID & parentId) noexcept;
 
-    json::array_t ToJSON() const noexcept;
+    json::array_t SerializeNodes() const noexcept;
 
     void SelectPlaylist(size_t playlistIndex) const noexcept;
 
@@ -232,6 +232,7 @@ private:
     bool _IsPlaying = false;
     bool _IgnoreNotifications = false;
     bool _IsUser = false;
+    bool _HasImages = false;            // True if the image list has at least one non-empty icon.
 
     drop_target_t * _DropTarget = nullptr;
 

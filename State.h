@@ -1,5 +1,5 @@
 
-/** $VER: State.h (2026.12.21) P. Stuer **/
+/** $VER: State.h (2026.12.26) P. Stuer **/
 
 #pragma once
 
@@ -60,6 +60,8 @@ public:
     bool _UseQuickSearch;
     bool _UseHorizontalScrollbar;
     bool _ExpandDropTarget;
+    bool _ActivateDropTarget;
+    bool _DrawNodeImages;
 
     std::vector<image_t> _Images;
 

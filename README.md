@@ -78,13 +78,26 @@ Open `foo_uie_playlist_tree.sln` with Visual Studio and build the solution.
 
 ### Packaging
 
-To create the component first build the x86, x64 and/or ARMEC64 configuration.
+To create the component first build the x86, x64 and/or ARM64EC configuration.
 
 ## Change Log
 
-v1.6.0.0-alpha3, 2026-12-xx
+v1.6.0.0, 2026-12-26
 
+- New: Added *Import* and *Export* context menu items to import or export the configuration of the component from or to a file. The file format is documented in the [User Guide](https://github.com/stuerp/foo_uie_playlist_tree/blob/main/docs/README.md). [GitHub Issue 24](https://github.com/stuerp/foo_uie_playlist_tree/issues/24)
+- New: You can horizontally scroll the treeview using the mouse wheel while holding the Shift key. [GitHub Issue 15](https://github.com/stuerp/foo_uie_playlist_tree/issues/15)
+- New: *Playlists* context menu item for a track to select the playlist(s) it is member of. Selecting a playlist menu item will also select the track in the playlist. [GitHub Issue 22](https://github.com/stuerp/foo_uie_playlist_tree/issues/22)
+- New: *Activate drop target* setting. When disabled the drop target does not get actived at the end of a drag & drop operation. Default is enabled. [GitHub Issue 26](https://github.com/stuerp/foo_uie_playlist_tree/issues/26)
+- New: *Draw node images* setting. When disabled the node images are not drawn. Default is enabled. [GitHub Issue 27](https://github.com/stuerp/foo_uie_playlist_tree/issues/27).
+- Improved: Optimized the playlist lock code to improve performance with large folder trees. [GitHub Issue 21](https://github.com/stuerp/foo_uie_playlist_tree/issues/21)
+- Improved: Formatted nodes names are now cached which should improve startup and overall display performance when using a lot of playlists. [GitHub Issue 21](https://github.com/stuerp/foo_uie_playlist_tree/issues/21)
+- Improved: The file name of a playlist file (FPL) is used for the newly created playlist when dropping FPL file from Explorer on the tree view. When dropping multiple files only the first file name is used and the content of all the files are added to the playlist. [GitHub Issue 25](https://github.com/stuerp/foo_uie_playlist_tree/issues/25)
 - Improved: Optimized the title formatter code used by the formatted node texts and tooltips.
+- Improved: Leave the image file path empty to disable the icon for the selected node type. [GitHub Issue 27](https://github.com/stuerp/foo_uie_playlist_tree/issues/27).
+- Fixed: The name of the owner of a playlist lock was not added to the Lock menu. (1.5.0.0 regression)
+- Fixed: Work-around to use foobar2000 shortcut keys again in ColumnsUI. [GitHub Issue 17](https://github.com/stuerp/foo_uie_playlist_tree/issues/17)
+- Fixed: Unintended activation of the CUI context menu when using the component context menu. [GitHub Issue 24](https://github.com/stuerp/foo_uie_playlist_tree/issues/24)
+- Fixed: A couple of edge cases in the Preferences dialog that could result into a crash.
 
 ## Acknowledgements / Credits
 

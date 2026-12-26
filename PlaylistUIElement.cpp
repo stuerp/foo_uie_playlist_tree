@@ -1,5 +1,5 @@
 
-/** $VER: PlaylistsUIElement.cpp (2026.12.23) P. Stuer **/
+/** $VER: PlaylistsUIElement.cpp (2026.12.26) P. Stuer **/
 
 #include "pch.h"
 
@@ -21,7 +21,7 @@
 static int FindMenuItemPosition(HMENU hMenu, const std::wstring & menuName) noexcept;
 static std::vector<std::wstring> GetFilePaths(IDataObject * dataObject);
 
-#define NodesExtension "pltn"
+#define NodesExtension "fplt"
 
 /// <summary>
 /// Initializes a new instance. Note to self: Don't put anything expensive here. Brain-dead CUI constructs and destructs UI elements at will.
@@ -108,7 +108,7 @@ LRESULT playlist_uielement_t::OnCreate(CREATESTRUCTW * cs) noexcept
 //  _State._Object.clear(); // Uncomment to reset the state.
 
     // Deserialize the treeview.
-    FromJSON(_State._Object);
+    DeserializeNodes(_State._Object);
 
     ResetAutoComplete();
 
@@ -697,7 +697,10 @@ LRESULT playlist_uielement_t::OnCustomDraw(NMHDR * nmhd) noexcept
 
             ::GetScrollInfo(hTreeView, SB_HORZ, &si);
 
-            _TreeView.DrawNode(hDC, hItem, tvcd->iLevel, si.nPos, rcItem, _ImageList, _State._ImageSize, HasFolders, IsHot, IsFocused, false);
+            const auto ImageList = _State._DrawNodeImages ? (HIMAGELIST) _ImageList : NULL;
+            const auto ImageSize = _State._DrawNodeImages ? _State._ImageSize : 0;
+
+            _TreeView.DrawNode(hDC, hItem, tvcd->iLevel, si.nPos, rcItem, ImageList, ImageSize, HasFolders, IsHot, IsFocused, false);
 
             return CDRF_SKIPDEFAULT; // Skip all other stages because we've drawn the complete item.
         }
@@ -849,6 +852,9 @@ LRESULT playlist_uielement_t::OnGetDisplayInfo(NMHDR * nmhd) noexcept
 /// </summary>
 LRESULT playlist_uielement_t::OnSelectionChanged(NMHDR * nmhd) noexcept
 {
+    if (_IgnoreNotifications)
+        return FALSE;
+
     const auto nmtv = (NMTREEVIEWW *) nmhd;
 
     const auto Node = (node_t *) nmtv->itemNew.lParam;
@@ -1396,7 +1402,8 @@ void playlist_uielement_t::on_playlist_created(size_t index, const char * name, 
     _TreeView.AddNode(ParentId, InsertAfterId, Id, name, false, false, false);
 
     // Activate the newly created playlist.
-    _PlaylistManager->set_active_playlist(index);
+    if (!_IgnoreNotifications)
+        _PlaylistManager->set_active_playlist(index);
 
     _hHighlightedtem = NULL;
 
@@ -1648,9 +1655,9 @@ void playlist_uielement_t::OnFolderRenamed(const GUID & id, const std::string & 
 /// <summary>
 /// Deserializes this instance from a JSON object.
 /// </summary>
-void playlist_uielement_t::FromJSON(const json & object) noexcept
+void playlist_uielement_t::DeserializeNodes(const json & object) noexcept
 {
-    FromJSON(object, GUID_NULL);
+    DeserializeNodes(object, GUID_NULL);
 
     // Add all playlists that are missing in the loaded configuration to the root.
     const size_t PlaylistCount = _PlaylistManager->get_playlist_count();
@@ -1673,7 +1680,7 @@ void playlist_uielement_t::FromJSON(const json & object) noexcept
 /// <summary>
 /// Deserializes the tree nodes from a JSON object.
 /// </summary>
-void playlist_uielement_t::FromJSON(const json & object, const GUID & parentId) noexcept
+void playlist_uielement_t::DeserializeNodes(const json & object, const GUID & parentId) noexcept
 {
     // Generates a UTF-8 string of a GUID (including braces).
     const auto GenerateGUID = []() -> std::string
@@ -1728,7 +1735,7 @@ void playlist_uielement_t::FromJSON(const json & object, const GUID & parentId) 
                 const auto & Children = Node["nodes"];
 
                 if (!Children.is_null())
-                    FromJSON(Node, Id);
+                    DeserializeNodes(Node, Id);
             }
             else
             {
@@ -1757,7 +1764,7 @@ void playlist_uielement_t::FromJSON(const json & object, const GUID & parentId) 
 /// <summary>
 /// Serializes the tree nodes to a JSON object.
 /// </summary>
-json::array_t playlist_uielement_t::ToJSON() const noexcept
+json::array_t playlist_uielement_t::SerializeNodes() const noexcept
 {
     try
     {
@@ -1878,6 +1885,10 @@ void playlist_uielement_t::DropFiles(IDataObject * dataObject) noexcept
 
     const auto Node = (node_t *) _TreeView.GetItemData(_hDropTarget);
 
+    // Remove the drop target highlight without changing the selected node.
+    if (_hDropTarget != NULL)
+        _TreeView.SetItemState(_hDropTarget, 0, TVIS_DROPHILITED);
+
     _hDropTarget = NULL;
 
     // Create or find the playlist that will receive the dropped items.
@@ -1886,6 +1897,8 @@ void playlist_uielement_t::DropFiles(IDataObject * dataObject) noexcept
     {
         if ((Node == nullptr) || Node->IsFolder)
         {
+            auto Scope = toggle_t(_IgnoreNotifications, !_State._ActivateDropTarget);
+
             const auto FilePaths = GetFilePaths(dataObject);
 
             if (!FilePaths.empty())
@@ -1911,10 +1924,14 @@ void playlist_uielement_t::DropFiles(IDataObject * dataObject) noexcept
         dataObject,
         playlist_incoming_item_filter_v2::op_flag_delay_ui,
         core_api::get_main_window(),
-        new service_impl_t<incoming_item_filter_callback_t>(Index, true)
+        new service_impl_t<incoming_item_filter_callback_t>(Index, _State._ActivateDropTarget)
     );
 
-    _PlaylistManager->set_active_playlist(Index);
+    if (_State._ActivateDropTarget)
+    {
+        SelectPlaylist(Index);
+        _PlaylistManager->set_active_playlist(Index);
+    }
 
     ::SetCursor(::LoadCursorW(NULL, IDC_ARROW));
 }
@@ -2003,7 +2020,7 @@ void playlist_uielement_t::SetConfiguration(const char * data, size_t size) noex
 /// <summary>
 /// Gets the configuration.
 /// </summary>
-std::string playlist_uielement_t::GetConfiguration() const noexcept
+std::string playlist_uielement_t::GetConfiguration(bool format) const noexcept
 {
     try
     {
@@ -2011,11 +2028,11 @@ std::string playlist_uielement_t::GetConfiguration() const noexcept
         auto Object = _State.ToJSON();
 
         // Add the treeview nodes to the JSON object.
-        Object["nodes"] = ToJSON();
+        Object["nodes"] = SerializeNodes();
 
-        const auto Config = Object.dump(-1);
+        const auto JSON = Object.dump(format ? 4 : -1);
 
-        return Config;
+        return JSON;
     }
     catch (const std::exception & ex)
     {
@@ -2049,10 +2066,34 @@ HRESULT playlist_uielement_t::InitImageList() noexcept
     if (!_ImageList)
         return HRESULT_FROM_WIN32(::GetLastError());
 
+    // Create a transparent icon for image slots without an extracted icon.
+    const int IconSize = (int) _State._ImageSize;
+    const size_t MaskSize = (size_t) ((IconSize + 15) / 16) * 2 * IconSize;
+    const std::vector<BYTE> AndMask(MaskSize, 0xFF);
+    const std::vector<BYTE> XorMask(MaskSize, 0);
+
+    icon_t EmptyIcon = ::CreateIcon(THIS_HINSTANCE, IconSize, IconSize, 1, 1, AndMask.data(), XorMask.data());
+
+    if (!EmptyIcon)
+        return HRESULT_FROM_WIN32(::GetLastError());
+
+    _HasImages = false;
+
     std::unordered_map<std::string, imagelist_t> ImageLists;
 
     for (const auto & Image : _State._Images)
     {
+        // Add the empty icon in case no image file path was specified
+        if (Image._FilePath.empty())
+        {
+            const int Index = ::ImageList_ReplaceIcon(_ImageList, -1, EmptyIcon);
+
+            if (Index == -1)
+                return HRESULT_FROM_WIN32(::GetLastError());
+
+            continue;
+        }
+
         const auto LowerView = Image._FilePath | std::views::transform([](unsigned char c) { return (char) std::tolower(c); });
 
         const std::string Lower(LowerView.begin(), LowerView.end());
@@ -2092,6 +2133,8 @@ HRESULT playlist_uielement_t::InitImageList() noexcept
             return HRESULT_FROM_WIN32(::GetLastError());
 
         ::ImageList_ReplaceIcon(_ImageList, -1, Icon);
+
+        _HasImages = true;
     }
 
     _TreeView.SetNormalImageList(_ImageList);
@@ -2246,21 +2289,32 @@ void playlist_uielement_t::Import(HWND hWnd)
 
     try
     {
-        const json Object = json::parse(JSON.c_str(), JSON.c_str() + JSON.size(), nullptr, true);
-
-        const uint32_t SchemaVersion = Object.value("schemaVersion", 0u);
-
-        if (SchemaVersion == 0)
-            return;
-
         if (!_TreeView.Clear())
             return;
 
-        FromJSON(Object);
+        SetConfiguration(JSON.data(), JSON.size());
+
+        HRESULT hr = InitImageList();
+
+        if (FAILED(hr))
+            Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to initialize image list: 0x%08X.", hr);
+
+        // Deserialize the treeview nodes.
+        DeserializeNodes(_State._Object);
+
+        ResetAutoComplete();
+
+        // Select the active playlist.
+        {
+            const size_t Index = _PlaylistManager->get_active_playlist();
+
+            if (Index != SIZE_MAX)
+                SelectPlaylist(Index);
+        }
     }
     catch (const std::exception & ex)
     {
-        popup_message::g_show(msc::FormatText("Failed to parse imported nodes file:\n%s", ex.what()).c_str(), STR_COMPONENT_NAME, popup_message::icon_error);
+        popup_message::g_show(msc::FormatText("Failed to parse imported configuration file:\n%s", ex.what()).c_str(), STR_COMPONENT_NAME, popup_message::icon_error);
     }
 }
 
@@ -2274,19 +2328,7 @@ void playlist_uielement_t::Export(HWND hWnd)
     if (!::uGetOpenFileName(hWnd, "PlaylistTree files|*." NodesExtension "|", 0, NodesExtension, "Export tree nodes...", nullptr, FilePath, TRUE))
         return;
 
-    const auto Nodes = ToJSON();
-
-    if (Nodes.empty())
-        return;
-
-    json Object =
-    {
-        { "schemaVersion", state_t::CurrentSchemaVersion },
-    };
-
-    Object["nodes"] = Nodes;
-
-    const auto JSON = Object.dump(4);
+    const auto JSON = GetConfiguration(true);
 
     {
         std::string ErrorMessage;

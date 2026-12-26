@@ -1,5 +1,5 @@
 
-/** $VER: Preferences.cpp (2026.12.20) P. Stuer **/
+/** $VER: Preferences.cpp (2026.12.26) P. Stuer **/
 
 #include "pch.h"
 
@@ -115,18 +115,20 @@ public:
         MSG_WM_CTLCOLORDLG(OnCtlColorDlg)
     #endif
 
-        COMMAND_HANDLER_EX(IDC_TEXT_FORMAT,         EN_CHANGE,      OnEditChange)
-        COMMAND_HANDLER_EX(IDC_TOOL_TIP,            EN_CHANGE,      OnEditChange)
-        COMMAND_HANDLER_EX(IDC_FILE_PATH,           EN_CHANGE,      OnEditChange)
-        COMMAND_HANDLER_EX(IDC_IMAGE_SIZE,          EN_KILLFOCUS,   OnEditKillFocus)
+        COMMAND_HANDLER_EX(IDC_TEXT_FORMAT,             EN_CHANGE,      OnEditChange)
+        COMMAND_HANDLER_EX(IDC_TOOL_TIP,                EN_CHANGE,      OnEditChange)
+        COMMAND_HANDLER_EX(IDC_FILE_PATH,               EN_CHANGE,      OnEditChange)
+        COMMAND_HANDLER_EX(IDC_IMAGE_SIZE,              EN_KILLFOCUS,   OnEditKillFocus)
 
-        COMMAND_HANDLER_EX(IDC_NODE_TYPE,           CBN_SELCHANGE,  OnSelectionChange)
-        COMMAND_HANDLER_EX(IDC_LOG_LEVEL,           CBN_SELCHANGE,  OnSelectionChange)
+        COMMAND_HANDLER_EX(IDC_NODE_TYPE,               CBN_SELCHANGE,  OnSelectionChange)
+        COMMAND_HANDLER_EX(IDC_LOG_LEVEL,               CBN_SELCHANGE,  OnSelectionChange)
 
-        COMMAND_HANDLER_EX(IDC_FILE_PATH_SELECT,    BN_CLICKED,     OnButtonClick)
-        COMMAND_HANDLER_EX(IDC_QUICK_SEARCH,        BN_CLICKED,     OnButtonClick)
-        COMMAND_HANDLER_EX(IDC_HSCROLLBAR,          BN_CLICKED,     OnButtonClick)
-        COMMAND_HANDLER_EX(IDC_EXPAND_DROP_TARGET,  BN_CLICKED,     OnButtonClick)
+        COMMAND_HANDLER_EX(IDC_FILE_PATH_SELECT,        BN_CLICKED,     OnButtonClick)
+        COMMAND_HANDLER_EX(IDC_QUICK_SEARCH,            BN_CLICKED,     OnButtonClick)
+        COMMAND_HANDLER_EX(IDC_HSCROLLBAR,              BN_CLICKED,     OnButtonClick)
+        COMMAND_HANDLER_EX(IDC_EXPAND_DROP_TARGET,      BN_CLICKED,     OnButtonClick)
+        COMMAND_HANDLER_EX(IDC_ACTIVATE_DROP_TARGET,    BN_CLICKED,     OnButtonClick)
+        COMMAND_HANDLER_EX(IDC_DRAW_NODE_IMAGES,        BN_CLICKED,     OnButtonClick)
 
         MSG_WM_NOTIFY(OnNotify);
     END_MSG_MAP()
@@ -153,6 +155,8 @@ private:
             { IDC_QUICK_SEARCH, "Enable this setting to display the Quick Search text box at the bottom of the panel." },
             { IDC_HSCROLLBAR, "Enable this setting to display the horizontal scrollbar in the tree view when the node text becomes too long." },
             { IDC_EXPAND_DROP_TARGET, "Enable this setting to expand the drop target folder when dropping an item on it." },
+            { IDC_ACTIVATE_DROP_TARGET, "Enable this setting to activate the drop target folder when dropping an item on it." },
+            { IDC_DRAW_NODE_IMAGES, "Enable this setting to draw node images in the tree view." },
 
             // Component
             { IDC_LOG_LEVEL, "Sets the verbosity of the log information that gets written to the console." },
@@ -286,6 +290,16 @@ private:
         // Expand Drop Target
         {
             SendDlgItemMessageW(IDC_EXPAND_DROP_TARGET, BM_SETCHECK, _NewState._ExpandDropTarget);
+        }
+
+        // Activate Drop Target
+        {
+            SendDlgItemMessageW(IDC_ACTIVATE_DROP_TARGET, BM_SETCHECK, _NewState._ActivateDropTarget);
+        }
+
+        // Draw Node Images
+        {
+            SendDlgItemMessageW(IDC_DRAW_NODE_IMAGES, BM_SETCHECK, _NewState._DrawNodeImages);
         }
 
         // Component
@@ -501,6 +515,18 @@ private:
                 _NewState._ExpandDropTarget = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
                 break;
             }
+
+            case IDC_ACTIVATE_DROP_TARGET:
+            {
+                _NewState._ActivateDropTarget = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+                break;
+            }
+
+            case IDC_DRAW_NODE_IMAGES:
+            {
+                _NewState._DrawNodeImages = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+                break;
+            }
         }
 
         OnChanged();
@@ -600,6 +626,18 @@ private:
                 return true;
         }
 
+        // Activate drop target
+        {
+            if (_NewState._ActivateDropTarget != State->_ActivateDropTarget)
+                return true;
+        }
+
+        // Draw node images
+        {
+            if (_NewState._DrawNodeImages != State->_DrawNodeImages)
+                return true;
+        }
+
         return false;
     }
 
@@ -627,6 +665,24 @@ private:
         if (hIconList == NULL)
             return;
 
+        // Disable the image size text box and clear the icon list when no file path is specfied.
+        {
+            const bool HasFilePath = !Image._FilePath.empty() && !FilePath.empty();
+
+            ::EnableWindow(GetDlgItem(IDC_IMAGE_SIZE), HasFilePath);
+
+            if (!HasFilePath)
+            {
+                // Detach the image list from the control.
+                ::SendMessageW(hIconList, ILM_SETIMAGELIST, 0, 0);
+
+                _ImageList.Reset();
+                _ImageListFilePath.clear();
+
+                return;
+            }
+        }
+
         // Create the image list, if necessary.
         {
             int Width = 0, Height = 0;
@@ -645,9 +701,7 @@ private:
             if (!AreEqual)
             {
                 // Detach the image list from the control.
-                {
-                    ::SendMessageW(hIconList, ILM_SETIMAGELIST, 0, 0);
-                }
+                ::SendMessageW(hIconList, ILM_SETIMAGELIST, 0, 0);
 
                 _ImageList = image_list_factory_t::Create(FilePath, _NewState._ImageSize);
 

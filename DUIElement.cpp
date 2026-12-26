@@ -1,5 +1,5 @@
 
-/** $VER: DUIElement.cpp (2026.08.10) P. Stuer - Implements Default User Interface support **/
+/** $VER: DUIElement.cpp (2026.12.26) P. Stuer - Implements Default User Interface support **/
 
 #include "pch.h"
 
@@ -95,7 +95,7 @@ void dui_element_t::set_configuration(ui_element_config::ptr config) noexcept
 /// </summary>
 ui_element_config::ptr dui_element_t::get_configuration() noexcept
 {
-    const auto Config = GetConfiguration();
+    const auto Config = GetConfiguration(false);
 
     return ui_element_config::g_create(g_get_guid(), Config.c_str(), Config.size());
 }

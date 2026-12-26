@@ -1,5 +1,5 @@
 
-/** $VER: CUIElement.cpp (2026.12.20) P. Stuer **/
+/** $VER: CUIElement.cpp (2026.12.26) P. Stuer **/
 
 #include "pch.h"
 
@@ -94,7 +94,7 @@ void cui_element_t::set_config(stream_reader * stream, size_t size, abort_callba
 /// </summary>
 void cui_element_t::get_config(stream_writer * stream, abort_callback & abortHandler) const
 {
-    const auto Config = GetConfiguration();
+    const auto Config = GetConfiguration(false);
 
     stream->write_string_raw(Config.c_str(), abortHandler);
 }

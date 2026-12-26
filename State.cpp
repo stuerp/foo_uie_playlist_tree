@@ -1,5 +1,5 @@
 
-/** $VER: State.cpp (2026.12.21) P. Stuer **/
+/** $VER: State.cpp (2026.12.26) P. Stuer **/
 
 #include "pch.h"
 
@@ -26,6 +26,8 @@ void state_t::Reset()
     _UseQuickSearch         = true;
     _UseHorizontalScrollbar = true;
     _ExpandDropTarget       = true;
+    _ActivateDropTarget     = true;
+    _DrawNodeImages         = true;
 
     _Images.clear();
 
@@ -56,6 +58,8 @@ state_t & state_t::operator=(const state_t & other)
     _UseQuickSearch         = other._UseQuickSearch;
     _UseHorizontalScrollbar = other._UseHorizontalScrollbar;
     _ExpandDropTarget       = other._ExpandDropTarget;
+    _ActivateDropTarget     = other._ActivateDropTarget;
+    _DrawNodeImages         = other._DrawNodeImages;
 
     _Images                 = other._Images;
     _Object                 = other._Object;
@@ -80,7 +84,8 @@ void state_t::FromJSON(const char * data, size_t size)
 
     _TextFormat    = Object.value("nameFormat", _TextFormat).c_str();
     _ToolTipFormat = Object.value("toolTip",    _ToolTipFormat).c_str();
-    _ImageSize     = Object.value("imageSize",  _ImageSize);
+
+    _ImageSize     = std::clamp(Object.value("imageSize", _ImageSize), (uint32_t) 16, (uint32_t) 256);
 
     const auto & QuickSearch = Object.value("quickSearch", json::object());
 
@@ -90,7 +95,9 @@ void state_t::FromJSON(const char * data, size_t size)
 
     _UseHorizontalScrollbar = HorizontalScrollbar.value("visible", _UseHorizontalScrollbar);
 
-    _ExpandDropTarget = Object.value("expandDropTarget", _ExpandDropTarget);
+    _ExpandDropTarget   = Object.value("expandDropTarget", _ExpandDropTarget);
+    _ActivateDropTarget = Object.value("activateDropTarget", _ActivateDropTarget);
+    _DrawNodeImages     = Object.value("drawNodeImages", _DrawNodeImages);
 
     size_t Index = 0;
 
@@ -137,17 +144,39 @@ json state_t::ToJSON() const
         { "horizontalScrollbar", { { "visible", _UseHorizontalScrollbar } } },
 
         { "expandDropTarget", _ExpandDropTarget },
+        { "activateDropTarget", _ActivateDropTarget },
+
+        { "drawNodeImages", _DrawNodeImages},
     };
 
+    constexpr const char * const ImageNames[] =
+    {
+        "Folder",               // 0
+        "Playlist",             // 1
+        "PlaylistPlaying",      // 2
+        "PlaylistLocked",       // 3
+        "FolderLocked",         // 4
+        "AutoPlaylist",         // 5
+        "AutoPlaylistPlaying",  // 6
+        "FolderFrozen",         // 7
+    };
+
+    static_assert(_countof(ImageNames) == ItemImage::Count, "Insufficient image names");
+
     json::array_t Images;
+
+    size_t i = 0;
 
     for (auto & Image : _Images)
     {
         Images.push_back(json::object_t
         ({
+            { "name",      ImageNames[i] },
             { "filePath",  Image._FilePath },
             { "iconIndex", Image._IconIndex }
         }));
+
+        ++i;
     };
 
     Object["images"] = Images;

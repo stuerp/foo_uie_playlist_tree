@@ -1,5 +1,5 @@
 
-/** $VER: TreeView.cpp (2026.12.23) P. Stuer **/
+/** $VER: TreeView.cpp (2026.12.26) P. Stuer **/
 
 #include "pch.h"
 
@@ -556,7 +556,7 @@ void tree_view_t::EndDrag(bool isDragCancelled) noexcept
     }
 
     ::ReleaseCapture();
-//  ::ShowCursor(TRUE);
+
     ::SetCursor(::LoadCursorW(NULL, IDC_ARROW));
 
     _hDragSource = NULL;

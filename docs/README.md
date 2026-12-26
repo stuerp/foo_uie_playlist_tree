@@ -157,7 +157,7 @@ This menu item allows you to call up a dialog to edit an autoplaylist.
 
 ### Import
 
-This menu items allows you to import the contents of the treeview from a file.
+This menu items allows you to import the configuration of the component from a file.
 
 See the [Export](#export) command for an explanation of the file format.
 
@@ -169,13 +169,67 @@ See the [Export](#export) command for an explanation of the file format.
 
 ### Export
 
-This menu items allows you to export the contents of the treeview to a file.
+This menu items allows you to export the configuration of the component to a file. The default file extension is `fplt`.
 
-The content of the file is formatted as JSON document.
+The content of the file is formatted as JSON object.
 
 ``` JSON
 {
     "schemaVersion": 1,
+    "nameFormat": "%node_name%$if(%node_is_folder%,,' ('%node_item_count_locale%')')",
+    "toolTip": "$if(%node_is_folder%,,$if(%playlist_size_natural%,%playlist_size_natural%$crlf()$if2(%playlist_duration_natural%,', N/A'),'N/A'))",
+    "imageSize": 16,
+    "quickSearch": {
+        "visible": true
+    },
+    "horizontalScrollbar": {
+        "visible": true
+    },
+    "expandDropTarget": true,
+    "activateDropTarget": true,
+    "drawNodeImages": true,
+    "images": [
+        {
+            "name": "Folder",
+            "filePath": "imageres.dll",
+            "iconIndex": 5
+        },
+        {
+            "name": "Playlist",
+            "filePath": "imageres.dll",
+            "iconIndex": 126
+        },
+        {
+            "name": "PlaylistPlaying",
+            "filePath": "imageres.dll",
+            "iconIndex": 125
+        },
+        {
+            "name": "PlaylistLocked",
+            "filePath": "shell32.dll",
+            "iconIndex": 47
+        },
+        {
+            "name": "FolderLocked",
+            "filePath": "imageres.dll",
+            "iconIndex": 8
+        },
+        {
+            "name": "AutoPlaylist",
+            "filePath": "imageres.dll",
+            "iconIndex": 103
+        },
+        {
+            "name": "AutoPlaylistPlaying",
+            "filePath": "imageres.dll",
+            "iconIndex": 281
+        },
+        {
+            "name": "FolderFrozen",
+            "filePath": "imageres.dll",
+            "iconIndex": 9
+        }
+    ],
     "nodes": [
         {
             "id": "{00000000-0000-0000-0000-000000000000}",
@@ -197,14 +251,29 @@ The content of the file is formatted as JSON document.
 }
 ```
 
-| Value        | Description                                               |
-| ------------ | --------------------------------------------------------- |
-| `id`         | Unique GUID that identifies the folder or playlist        |
-| `name`       | The name of the folder                                    |
-| `isFolder`   | Should be `true` for a folder                             |
-| `isFrozen`   | Should be `true` if the folder is frozen                  |
-| `filterMask` | Should be `0`. Only modify this value using the component |
-| `nodes`      | Array that contains the nested folders or playlists       |
+| Value                 | Description                                               | User Interface           |
+| --------------------- | --------------------------------------------------------- | ------------------------ |
+| `schemaVersion`       | The version of the schema used by the object              | N/A                      |
+| `nameFormat`          | Title Formatting text for a tree node                     | Text format              |
+| `toolTip`             | Title Formatting for the tooltip of a tree node           | Tool tip                 |
+| `imageSize`           | Size of the tree node images in pixels                    | Image size               |
+| `quickSearch`         | Determines if the Quick Search text box is visible or not | Quick search             |
+| `horizontalScrollbar` | Determines if the horizontal scroll is visible or not     | Horizontal scrollbar     |
+| `expandDropTarget`    | Expand the drop target or not                             | Expand drop target       |
+| `activateDropTarget`  | Activate the drop target or not                           | Activate drop target     |
+| `drawNodeImages`      | Draw nodes images or not                                  | Draw node images         |
+| `images`              | File path and icon index of a node image                  | Node type                |
+
+For each tree node:
+
+| Value        | Description                                               | User Interface |
+| ------------ | --------------------------------------------------------- | -------------- |
+| `id`         | Unique GUID that identifies the folder or playlist        | N/A            |
+| `name`       | The name of the folder                                    | Treeview       |
+| `isFolder`   | Should be `true` for a folder                             | Treeview       |
+| `isFrozen`   | Should be `true` if the folder is frozen                  | Context menu   |
+| `filterMask` | Should be `0`. Only modify this value using the component | Context menu   |
+| `nodes`      | Array that contains the nested folders or playlists       | N/A            |
 
 If you manually add folders you can leave the `id` empty. The component's Folder Manager will assign it a unique GUID upon import.
 
@@ -434,6 +503,21 @@ Enable this setting to display the Quick Search text box at the bottom of the pa
 ### Horizontal scrollbar
 
 Enable this setting to display the horizontal scrollbar in the tree view (Default: on).
+
+### Expand drop target
+
+Enable this setting to expand the drop target folder when dropping an item on it (Default: on).
+
+### Activate drop target
+
+Enable this setting to activate the drop target folder when dropping an item on it (Default: on).
+
+### Draw node images
+
+Enable this setting to draw node images in the tree view (Default: on).
+
+> [!Note]
+> To prevent an indidivual node image from drawing set clear it's image file path.
 
 ---
 

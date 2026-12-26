@@ -1,5 +1,5 @@
 
-/** $VER: IconList.cpp (2026.12.22) P. Stuer **/
+/** $VER: IconList.cpp (2026.12.26) P. Stuer **/
 
 #include "pch.h"
 
@@ -315,7 +315,15 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
                 const auto hImageList = (HIMAGELIST) lParam; // The parent remains owner of the image list.
 
                 if (hImageList == NULL)
-                    return FALSE;
+                {
+                    ListView_DeleteAllItems(Instance->hListView);
+                    ListView_SetImageList(Instance->hListView, NULL, LVSIL_NORMAL);
+
+                    Instance->hImageList = NULL;
+                    Instance->IconSize = 16;
+
+                    return TRUE;
+                }
 
                 int cx, cy;
 
