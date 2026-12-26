@@ -1,5 +1,5 @@
 
-/** $VER: CUIElement.cpp (2026.08.10) P. Stuer **/
+/** $VER: CUIElement.cpp (2026.12.26) P. Stuer **/
 
 #include "pch.h"
 
@@ -19,13 +19,6 @@ static uie::window_factory<cui_element_t> _CUIElementFactory;
 
 static cui::colours::client::factory<cui_color_client_t> _CUIColorClientFactory;
 static cui::fonts::client::factory<cui_font_client_t> _CUIFontClientFactory;
-
-/// <summary>
-/// Initializes a new instance.
-/// </summary>
-cui_element_t::cui_element_t()
-{
-}
 
 /// <summary>
 /// Creates or transfers the window.
@@ -101,7 +94,7 @@ void cui_element_t::set_config(stream_reader * stream, size_t size, abort_callba
 /// </summary>
 void cui_element_t::get_config(stream_writer * stream, abort_callback & abortHandler) const
 {
-    const auto Config = GetConfiguration();
+    const auto Config = GetConfiguration(false);
 
     stream->write_string_raw(Config.c_str(), abortHandler);
 }
@@ -134,6 +127,20 @@ void cui_element_t::GetFonts() noexcept
     cui::fonts::helper Helper(GUID_UI_ELEMENT); // Use pfc::guid_null for Global
 
     _Theme.SetPlaylistFont(Helper.get_font());
+}
+
+/// <summary>
+/// Forward the foobar2000 keyboard shortcuts.
+/// </summary>
+bool cui_element_t::ProcessKeyboardShortcut(WPARAM key) noexcept
+{
+    if (!_Host.is_valid())
+        return false;
+
+    if (!_Host->get_keyboard_shortcuts_enabled())
+        return false;
+
+    return uie::window::g_process_keydown_keyboard_shortcuts(key);
 }
 
 }

@@ -33,7 +33,7 @@ It attempts to recreate the functionality of [foo_plorg](https://wiki.hydrogenau
 ### System Requirements
 
 - [foobar2000](https://www.foobar2000.org/download) v2.0 or later (Intel 32-bit/64-bit and ARM64EC version). ![foobar2000](https://www.foobar2000.org/button-small.png)
-- Tested on Microsoft Windows 10 and later.
+- Tested on Microsoft Windows 11.
 
 ### Download foo_uie_playlist_tree
 
@@ -81,6 +81,14 @@ The text box has an Auto Complete feature that contains all the nodes names of t
 > [!Note]
 > Press the `Escape` key to close the drop down.
 
+### Track Context Menu
+
+The context menu of a track in a playlist or in the media library contains a new submenu called *Playlists*. It contains the names of a all the playlists that contain the selected track.
+
+Selecting a playlist menu item will select the corresponding playlist node in the treeview and will select the track in the playlist.
+
+When the track does not belong to any playlist the menu will contain a disabled menuitem *(None)*.
+
 ---
 
 ## Context Menu
@@ -127,25 +135,149 @@ Sorts the contents of the highlighed folder or the siblings of the selected play
 
 Opens the foobar2000 preferences dialog with the component page selected.
 
-### Save playlist...
+### Save playlist
 
 Saves the playlist the mouse pointer is hovering over.
 
-### Save all playlists...
+### Save all playlists
 
 Saves all the playlists.
 
-### Load playlist...
+### Load playlist
 
 Loads a playlist.
 
-### Autoplaylist...
+### Autoplaylist
 
 This menu item allows you to call up a dialog to edit an autoplaylist.
 
 > [!Note]
 > This menu item only appears when the highlighted playlist is an autoplaylist.
 > You can specify an icon image to recognize autoplaylists.
+
+### Import
+
+This menu items allows you to import the configuration of the component from a file.
+
+See the [Export](#export) command for an explanation of the file format.
+
+> [!Warning]
+> The imported nodes completely replace the existing content of the treeview.
+
+> [!Note]
+> Removing the component from a foobar2000 layout and placing it back will not retain the folder structure. Use Export/Import to save your folder structure.
+
+### Export
+
+This menu items allows you to export the configuration of the component to a file. The default file extension is `fplt`.
+
+The content of the file is formatted as JSON object.
+
+``` JSON
+{
+    "schemaVersion": 1,
+    "nameFormat": "%node_name%$if(%node_is_folder%,,' ('%node_item_count_locale%')')",
+    "toolTip": "$if(%node_is_folder%,,$if(%playlist_size_natural%,%playlist_size_natural%$crlf()$if2(%playlist_duration_natural%,', N/A'),'N/A'))",
+    "imageSize": 16,
+    "quickSearch": {
+        "visible": true
+    },
+    "horizontalScrollbar": {
+        "visible": true
+    },
+    "expandDropTarget": true,
+    "activateDropTarget": true,
+    "drawNodeImages": true,
+    "images": [
+        {
+            "name": "Folder",
+            "filePath": "imageres.dll",
+            "iconIndex": 5
+        },
+        {
+            "name": "Playlist",
+            "filePath": "imageres.dll",
+            "iconIndex": 126
+        },
+        {
+            "name": "PlaylistPlaying",
+            "filePath": "imageres.dll",
+            "iconIndex": 125
+        },
+        {
+            "name": "PlaylistLocked",
+            "filePath": "shell32.dll",
+            "iconIndex": 47
+        },
+        {
+            "name": "FolderLocked",
+            "filePath": "imageres.dll",
+            "iconIndex": 8
+        },
+        {
+            "name": "AutoPlaylist",
+            "filePath": "imageres.dll",
+            "iconIndex": 103
+        },
+        {
+            "name": "AutoPlaylistPlaying",
+            "filePath": "imageres.dll",
+            "iconIndex": 281
+        },
+        {
+            "name": "FolderFrozen",
+            "filePath": "imageres.dll",
+            "iconIndex": 9
+        }
+    ],
+    "nodes": [
+        {
+            "id": "{00000000-0000-0000-0000-000000000000}",
+            "name": "Folder Name",
+            "isFolder": true,
+            "isExpanded": true,
+            "isFrozen": false,
+            "filterMask": 0,
+            "nodes": [
+                {
+                    "id": "{00000000-0000-0000-0000-000000000000}",
+                    "name": "Playlist Name",
+                    "isFolder": false,
+                    "filterMask": 0
+                },
+            ]
+        },
+    ]
+}
+```
+
+| Value                 | Description                                               | User Interface           |
+| --------------------- | --------------------------------------------------------- | ------------------------ |
+| `schemaVersion`       | The version of the schema used by the object              | N/A                      |
+| `nameFormat`          | Title Formatting text for a tree node                     | Text format              |
+| `toolTip`             | Title Formatting for the tooltip of a tree node           | Tool tip                 |
+| `imageSize`           | Size of the tree node images in pixels                    | Image size               |
+| `quickSearch`         | Determines if the Quick Search text box is visible or not | Quick search             |
+| `horizontalScrollbar` | Determines if the horizontal scroll is visible or not     | Horizontal scrollbar     |
+| `expandDropTarget`    | Expand the drop target or not                             | Expand drop target       |
+| `activateDropTarget`  | Activate the drop target or not                           | Activate drop target     |
+| `drawNodeImages`      | Draw nodes images or not                                  | Draw node images         |
+| `images`              | File path and icon index of a node image                  | Node type                |
+
+For each tree node:
+
+| Value        | Description                                               | User Interface |
+| ------------ | --------------------------------------------------------- | -------------- |
+| `id`         | Unique GUID that identifies the folder or playlist        | N/A            |
+| `name`       | The name of the folder                                    | Treeview       |
+| `isFolder`   | Should be `true` for a folder                             | Treeview       |
+| `isFrozen`   | Should be `true` if the folder is frozen                  | Context menu   |
+| `filterMask` | Should be `0`. Only modify this value using the component | Context menu   |
+| `nodes`      | Array that contains the nested folders or playlists       | N/A            |
+
+If you manually add folders you can leave the `id` empty. The component's Folder Manager will assign it a unique GUID upon import.
+
+The `id` of a playlist is the internal foobar2000 id. If you use a GUID of a playlist that is unknown to the application it will be ignored.
 
 ### Restore Submenu
 
@@ -371,6 +503,21 @@ Enable this setting to display the Quick Search text box at the bottom of the pa
 ### Horizontal scrollbar
 
 Enable this setting to display the horizontal scrollbar in the tree view (Default: on).
+
+### Expand drop target
+
+Enable this setting to expand the drop target folder when dropping an item on it (Default: on).
+
+### Activate drop target
+
+Enable this setting to activate the drop target folder when dropping an item on it (Default: on).
+
+### Draw node images
+
+Enable this setting to draw node images in the tree view (Default: on).
+
+> [!Note]
+> To prevent an indidivual node image from drawing set clear it's image file path.
 
 ---
 

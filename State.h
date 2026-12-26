@@ -1,5 +1,5 @@
 
-/** $VER: State.h (2026.08.14) P. Stuer **/
+/** $VER: State.h (2026.12.26) P. Stuer **/
 
 #pragma once
 
@@ -40,14 +40,18 @@ class state_t
 public:
     state_t() noexcept;
 
-    state_t & operator=(const state_t & other) noexcept;
+    state_t(const state_t &) = delete;
+    state_t(state_t &&) = delete;
 
-    virtual ~state_t() noexcept { }
+    state_t & operator=(const state_t &);
+    state_t & operator=(state_t &&) = delete;
 
-    void Reset() noexcept;
+    ~state_t() = default;
 
-    void FromJSON(const char * data, size_t size) noexcept;
-    json ToJSON() const noexcept;
+    void Reset();
+
+    void FromJSON(const char * data, size_t size);
+    json ToJSON() const;
 
 public:
     std::string _TextFormat;
@@ -56,10 +60,12 @@ public:
     bool _UseQuickSearch;
     bool _UseHorizontalScrollbar;
     bool _ExpandDropTarget;
+    bool _ActivateDropTarget;
+    bool _DrawNodeImages;
 
     std::vector<image_t> _Images;
 
-    const uint32_t _SchemaVersion = 1; // v0.1.0.0
+    static const uint32_t CurrentSchemaVersion = 1; // v0.1.0.0
 
     /* Not serialized */
     json _Object;

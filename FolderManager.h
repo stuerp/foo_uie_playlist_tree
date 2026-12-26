@@ -1,5 +1,5 @@
 
-/** $VER: FolderManager.h (2026.08.02) P. Stuer **/
+/** $VER: FolderManager.h (2026.12.21) P. Stuer **/
 
 #pragma once
 
@@ -13,7 +13,7 @@ using namespace msc;
 class NOVTABLE folder_manager_callback_t
 {
 public:
-    virtual ~folder_manager_callback_t() noexcept { };
+    virtual ~folder_manager_callback_t() = default;
 
     virtual void OnFolderCreated(const GUID & id, const std::string & name) noexcept = 0;
     virtual void OnFolderRemoving(const GUID & id) noexcept = 0;
@@ -42,14 +42,12 @@ public:
 };
 
 /// <summary>
-/// Represents a folder that contains playlists.
+/// Represents a virtual folder.
 /// </summary>
 class folder_t
 {
 public:
-    folder_t(const std::string & name) : Name(name)
-    {
-    }
+    folder_t(const std::string & name) : Name(name) { }
 
     std::string Name;
 };

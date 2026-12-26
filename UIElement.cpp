@@ -1,9 +1,10 @@
 
-/** $VER: UIElement.cpp (2026.08.10) P. Stuer **/
+/** $VER: UIElement.cpp (2026.09.05) P. Stuer **/
 
 #include "pch.h"
 
 #include "UIElement.h"
+#include "SharedState.h"
 
 #include "Log.h"
 
@@ -14,6 +15,7 @@
 /// </summary>
 uielement_t::uielement_t()
 {
+    shared_state_t::Instance().Put(&_State);
 }
 
 /// <summary>
@@ -21,6 +23,7 @@ uielement_t::uielement_t()
 /// </summary>
 uielement_t::~uielement_t()
 {
+    shared_state_t::Instance().Clear();
 }
 
 /// <summary>

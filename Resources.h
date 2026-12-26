@@ -1,5 +1,5 @@
 
-/** $VER: Resources.h (2026.08.15) P. Stuer **/
+/** $VER: Resources.h (2026.12.26) P. Stuer **/
 
 #pragma once
 
@@ -7,13 +7,13 @@
 #define TOSTRING(x) TOSTRING_IMPL(x)
 
 #define NUM_FILE_MAJOR          1
-#define NUM_FILE_MINOR          5
-#define NUM_FILE_PATCH          1
+#define NUM_FILE_MINOR          6
+#define NUM_FILE_PATCH          0
 #define NUM_FILE_PRERELEASE     0
 
 #define NUM_PRODUCT_MAJOR       1
-#define NUM_PRODUCT_MINOR       5
-#define NUM_PRODUCT_PATCH       1
+#define NUM_PRODUCT_MINOR       6
+#define NUM_PRODUCT_PATCH       0
 #define NUM_PRODUCT_PRERELEASE  0
 
 #define STR_PRERELEASE          ""
@@ -74,7 +74,7 @@
 
 #define IDM_RENAME              20
 #define IDM_REMOVE              21
-#define IDM_FROZEN        22
+#define IDM_FROZEN              22
 
 #define IDM_LOCK_ADD_ITEMS      30
 #define IDM_LOCK_REMOVE_ITEMS   31
@@ -97,7 +97,8 @@
 
 #define IDM_AUTOPLAYLIST        70
 
-#define IDM_DUMP                80
+#define IDM_IMPORT              80
+#define IDM_EXPORT              81
 
 #define IDM_CLEAR_HISTORY       1000
 #define IDM_HISTORY             (IDM_CLEAR_HISTORY + 1)

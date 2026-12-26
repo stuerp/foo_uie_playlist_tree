@@ -1,5 +1,5 @@
 
-/** $VER: DUIElement.cpp (2026.08.10) P. Stuer - Implements Default User Interface support **/
+/** $VER: DUIElement.cpp (2026.12.26) P. Stuer - Implements Default User Interface support **/
 
 #include "pch.h"
 
@@ -21,8 +21,6 @@ namespace
 dui_element_t::dui_element_t(ui_element_config::ptr data, ui_element_instance_callback::ptr callback) : m_callback(callback)
 {
     set_configuration(data);
-
-    _Theme.Initialize(m_hWnd, true);
 }
 
 #pragma region ui_element_instance interface
@@ -78,6 +76,8 @@ void dui_element_t::initialize_window(HWND hWndParent) noexcept
     constexpr DWORD ExStyle = 0;
 
     this->Create(hWndParent, nullptr, nullptr, Style, ExStyle);
+
+    _Theme.Initialize(m_hWnd, true);
 }
 
 /// <summary>
@@ -95,7 +95,7 @@ void dui_element_t::set_configuration(ui_element_config::ptr config) noexcept
 /// </summary>
 ui_element_config::ptr dui_element_t::get_configuration() noexcept
 {
-    const auto Config = GetConfiguration();
+    const auto Config = GetConfiguration(false);
 
     return ui_element_config::g_create(g_get_guid(), Config.c_str(), Config.size());
 }

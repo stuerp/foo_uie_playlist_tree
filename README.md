@@ -41,7 +41,7 @@ You can find the user guide [here](docs/README.md).
 To build the code you need:
 
 - [Microsoft Visual Studio 2026 Community Edition](https://visualstudio.microsoft.com/downloads/) or later
-- [foobar2000 SDK](https://www.foobar2000.org/SDK) 2025-03-07
+- [foobar2000 SDK](https://www.foobar2000.org/SDK) 2026-12-03
 - [Windows Template Library (WTL)](https://github.com/Win32-WTL/WTL) 10.0.10320
 - [Columns UI SDK](https://yuo.be/columns-ui-sdk) 8.1.0
 
@@ -78,32 +78,26 @@ Open `foo_uie_playlist_tree.sln` with Visual Studio and build the solution.
 
 ### Packaging
 
-To create the component first build the x86, x64 and/or ARMEC64 configuration.
+To create the component first build the x86, x64 and/or ARM64EC configuration.
 
 ## Change Log
 
-v1.5.1.0, 2026-08-15
-- Fixed: Calculation of display dimensions during startup. (Regression)
+v1.6.0.0, 2026-12-26
 
-v1.5.0.0, 2026-08-14
-
-- Improved: A couple of usability tweaks
-  - Press Ctrl when you expand or collapse a folder item to expand or collapse the complete branch.
-  - When creating a new folder the tree item will automatically enter Edit mode.
-  - New setting to disable the horizontal scrollbar.
-  - New setting to disable expanding the drop target after a drop.
-  - New context menu item to display the preferences page.
-  - New context menu item to 'freeze' the expanded or collapsed state of a folder.
-  - New images for an autoplaylist, a playing autoplaylist and a frozen folder.
-  - Auto Complete shows any node that contains the typed text, not just the nodes that start with the text.
-- Breaking change:
-  - `%node_item_count%`, `%playlist_duration%` and `%playlist_size%` are now unformatted so that they can be used by the foobar2000 math functions.
-  - `%node_item_count_locale%`, `%playlist_duration_locale%` and `%playlist_size_locale%` are formatted using your Windows Locale number format settings.
-- Fixed: A couple of small render bugs when switching between the light and dark theme.
-- Fixed: The item indentation was not calculated correctly.
-- Fixed: Dark Mode support for the Search box when focused.
-- Fixed: Loading images from a path that contains title formatting fields. (Regression)
-- Fixed: Some regional number formats (such as french/France "fr-FR") containing a Narrow No-Break Space (0x202F) did not render correctly.
+- New: Added *Import* and *Export* context menu items to import or export the configuration of the component from or to a file. The file format is documented in the [User Guide](https://github.com/stuerp/foo_uie_playlist_tree/blob/main/docs/README.md). [GitHub Issue 24](https://github.com/stuerp/foo_uie_playlist_tree/issues/24)
+- New: You can horizontally scroll the treeview using the mouse wheel while holding the Shift key. [GitHub Issue 15](https://github.com/stuerp/foo_uie_playlist_tree/issues/15)
+- New: *Playlists* context menu item for a track to select the playlist(s) it is member of. Selecting a playlist menu item will also select the track in the playlist. [GitHub Issue 22](https://github.com/stuerp/foo_uie_playlist_tree/issues/22)
+- New: *Activate drop target* setting. When disabled the drop target does not get actived at the end of a drag & drop operation. Default is enabled. [GitHub Issue 26](https://github.com/stuerp/foo_uie_playlist_tree/issues/26)
+- New: *Draw node images* setting. When disabled the node images are not drawn. Default is enabled. [GitHub Issue 27](https://github.com/stuerp/foo_uie_playlist_tree/issues/27).
+- Improved: Optimized the playlist lock code to improve performance with large folder trees. [GitHub Issue 21](https://github.com/stuerp/foo_uie_playlist_tree/issues/21)
+- Improved: Formatted nodes names are now cached which should improve startup and overall display performance when using a lot of playlists. [GitHub Issue 21](https://github.com/stuerp/foo_uie_playlist_tree/issues/21)
+- Improved: The file name of a playlist file (FPL) is used for the newly created playlist when dropping FPL file from Explorer on the tree view. When dropping multiple files only the first file name is used and the content of all the files are added to the playlist. [GitHub Issue 25](https://github.com/stuerp/foo_uie_playlist_tree/issues/25)
+- Improved: Optimized the title formatter code used by the formatted node texts and tooltips.
+- Improved: Leave the image file path empty to disable the icon for the selected node type. [GitHub Issue 27](https://github.com/stuerp/foo_uie_playlist_tree/issues/27).
+- Fixed: The name of the owner of a playlist lock was not added to the Lock menu. (1.5.0.0 regression)
+- Fixed: Work-around to use foobar2000 shortcut keys again in ColumnsUI. [GitHub Issue 17](https://github.com/stuerp/foo_uie_playlist_tree/issues/17)
+- Fixed: Unintended activation of the CUI context menu when using the component context menu. [GitHub Issue 24](https://github.com/stuerp/foo_uie_playlist_tree/issues/24)
+- Fixed: A couple of edge cases in the Preferences dialog that could result into a crash.
 
 ## Acknowledgements / Credits
 

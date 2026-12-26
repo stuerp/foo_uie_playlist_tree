@@ -1,5 +1,5 @@
 
-/** $VER: State.cpp (2026.08.14) P. Stuer **/
+/** $VER: State.cpp (2026.12.26) P. Stuer **/
 
 #include "pch.h"
 
@@ -18,7 +18,7 @@ state_t::state_t() noexcept
 /// <summary>
 /// Resets this instance.
 /// </summary>
-void state_t::Reset() noexcept
+void state_t::Reset()
 {
     _TextFormat             = "%node_name%$if(%node_is_folder%,,' ('%node_item_count_locale%')')";
     _ToolTipFormat          = "$if(%node_is_folder%,,$if(%playlist_size_natural%,%playlist_size_natural%$crlf()$if2(%playlist_duration_natural%,', N/A'),'N/A'))";
@@ -26,6 +26,8 @@ void state_t::Reset() noexcept
     _UseQuickSearch         = true;
     _UseHorizontalScrollbar = true;
     _ExpandDropTarget       = true;
+    _ActivateDropTarget     = true;
+    _DrawNodeImages         = true;
 
     _Images.clear();
 
@@ -45,16 +47,22 @@ void state_t::Reset() noexcept
 /// <summary>
 /// Implements the = operator.
 /// </summary>
-state_t & state_t::operator=(const state_t & other) noexcept
+state_t & state_t::operator=(const state_t & other)
 {
+    if (this == &other)
+        return *this;
+
     _TextFormat             = other._TextFormat;
     _ToolTipFormat          = other._ToolTipFormat;
     _ImageSize              = other._ImageSize;
     _UseQuickSearch         = other._UseQuickSearch;
     _UseHorizontalScrollbar = other._UseHorizontalScrollbar;
     _ExpandDropTarget       = other._ExpandDropTarget;
+    _ActivateDropTarget     = other._ActivateDropTarget;
+    _DrawNodeImages         = other._DrawNodeImages;
 
-    _Images                = other._Images;
+    _Images                 = other._Images;
+    _Object                 = other._Object;
 
     return *this;
 }
@@ -62,16 +70,22 @@ state_t & state_t::operator=(const state_t & other) noexcept
 /// <summary>
 /// Deserializes this instance from a JSON character array.
 /// </summary>
-void state_t::FromJSON(const char * data, size_t size) noexcept
+void state_t::FromJSON(const char * data, size_t size)
 {
     if ((data == nullptr) || (size == 0))
         return;
 
     const json Object = json::parse(data, data + size, nullptr, true);
 
+    const uint32_t SchemaVersion = Object.value("schemaVersion", 0u);
+
+    if (SchemaVersion == 0)
+        return;
+
     _TextFormat    = Object.value("nameFormat", _TextFormat).c_str();
     _ToolTipFormat = Object.value("toolTip",    _ToolTipFormat).c_str();
-    _ImageSize     = Object.value("imageSize",  _ImageSize);
+
+    _ImageSize     = std::clamp(Object.value("imageSize", _ImageSize), (uint32_t) 16, (uint32_t) 256);
 
     const auto & QuickSearch = Object.value("quickSearch", json::object());
 
@@ -81,7 +95,9 @@ void state_t::FromJSON(const char * data, size_t size) noexcept
 
     _UseHorizontalScrollbar = HorizontalScrollbar.value("visible", _UseHorizontalScrollbar);
 
-    _ExpandDropTarget = Object.value("expandDropTarget", _ExpandDropTarget);
+    _ExpandDropTarget   = Object.value("expandDropTarget", _ExpandDropTarget);
+    _ActivateDropTarget = Object.value("activateDropTarget", _ActivateDropTarget);
+    _DrawNodeImages     = Object.value("drawNodeImages", _DrawNodeImages);
 
     size_t Index = 0;
 
@@ -107,55 +123,63 @@ void state_t::FromJSON(const char * data, size_t size) noexcept
         ++Index;
     }
 
+    // Retain the JSON object. We'll deserialize the treeview nodes separately.
     _Object = Object;
 }
 
 /// <summary>
 /// Serializes this instance to a JSON object.
 /// </summary>
-json state_t::ToJSON() const noexcept
+json state_t::ToJSON() const
 {
     json Object =
     {
-        { "schemaVersion", _SchemaVersion },
+        { "schemaVersion", CurrentSchemaVersion },
 
         { "nameFormat", _TextFormat },
         { "toolTip", _ToolTipFormat },
         { "imageSize", _ImageSize },
 
-        json::object_t::value_type
-        (
-            "quickSearch", json::object
-            ({
-                { "visible", _UseQuickSearch },
-            })
-        ),
-
-        json::object_t::value_type
-        (
-            "horizontalScrollbar", json::object
-            ({
-                { "visible", _UseHorizontalScrollbar },
-            })
-        ),
+        { "quickSearch", { { "visible", _UseQuickSearch } } },
+        { "horizontalScrollbar", { { "visible", _UseHorizontalScrollbar } } },
 
         { "expandDropTarget", _ExpandDropTarget },
+        { "activateDropTarget", _ActivateDropTarget },
+
+        { "drawNodeImages", _DrawNodeImages},
     };
 
+    constexpr const char * const ImageNames[] =
+    {
+        "Folder",               // 0
+        "Playlist",             // 1
+        "PlaylistPlaying",      // 2
+        "PlaylistLocked",       // 3
+        "FolderLocked",         // 4
+        "AutoPlaylist",         // 5
+        "AutoPlaylistPlaying",  // 6
+        "FolderFrozen",         // 7
+    };
+
+    static_assert(_countof(ImageNames) == ItemImage::Count, "Insufficient image names");
+
     json::array_t Images;
+
+    size_t i = 0;
 
     for (auto & Image : _Images)
     {
         Images.push_back(json::object_t
         ({
+            { "name",      ImageNames[i] },
             { "filePath",  Image._FilePath },
             { "iconIndex", Image._IconIndex }
         }));
+
+        ++i;
     };
 
     Object["images"] = Images;
 
     return Object;
 }
-
-state_t _State;

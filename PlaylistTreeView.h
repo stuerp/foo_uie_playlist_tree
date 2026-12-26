@@ -1,11 +1,10 @@
 
-/** $VER: PlaylistsTreeView.h (2026.08.04) P. Stuer **/
+/** $VER: PlaylistsTreeView.h (2026.12.23) P. Stuer **/
 
 #pragma once
 
 #include "TreeView.h"
 #include "Node.h"
-#include "Log.h"
 
 #pragma warning(push)
 #pragma warning(disable: 4868) // compiler may not enforce left-to-right evaluation order in braced initializer list
@@ -22,44 +21,46 @@ using json = nlohmann::ordered_json;
 class playlist_tree_view_t : public tree_view_t
 {
 public:
-    playlist_tree_view_t() : tree_view_t() { };
+    playlist_tree_view_t() : tree_view_t()
+    {
+        _hThemeTreeView = ::OpenThemeData(Get(), L"TREEVIEW");
+    };
 
     playlist_tree_view_t(const playlist_tree_view_t &) = delete;
     playlist_tree_view_t(const playlist_tree_view_t &&) = delete;
+
     playlist_tree_view_t & operator=(const playlist_tree_view_t &) = delete;
     playlist_tree_view_t & operator=(playlist_tree_view_t &&) = delete;
 
-    virtual ~playlist_tree_view_t() noexcept { };
+    virtual ~playlist_tree_view_t()
+    {
+        if (_hThemeTreeView)
+        {
+            ::CloseThemeData(_hThemeTreeView);
+            _hThemeTreeView = NULL;
+        }
+    }
 
-    bool GetText(const GUID & id, std::string & text) const noexcept;
+    bool GetNodeText(const GUID & id, std::string & text) const noexcept;
+    bool SetNodeName(const GUID & id, const std::string & name) const noexcept;
 
-    using tree_view_t::GetText;     // Adds the base class overload.
+    node_t * AddNode(const GUID & parentId, const GUID & insertAfterId, const GUID & id, const std::string & name, bool isFolder, bool isExpanded, bool isFrozen) const noexcept;
+    bool RemoveNode(const GUID & id) const noexcept;
+    bool SelectNode(const GUID & id) const noexcept;
+    bool SelectNode(const std::string & name) const noexcept;
+    node_t * GetSelectedNode() const noexcept;
+    bool RefreshNode(const GUID & id) const noexcept;
 
-    bool SetName(const GUID & id, const std::string & name) const noexcept;
-
-    node_t * AddItem(const GUID & parentId, const GUID & insertAfterId, const GUID & id, const std::string & name, bool isFolder, bool isExpanded, bool isFrozen) const noexcept;
-    bool RemoveItem(const GUID & id) const noexcept;
-    bool SelectItem(const GUID & id) const noexcept;
-    bool SelectItem(const std::string & name) const noexcept;
-
-    using tree_view_t::SelectItem;  // Adds the base class overload.
+    using tree_view_t::GetItemText;         // Adds the base class overload.
+    using tree_view_t::SelectItem;          // Adds the base class overload.
+    using tree_view_t::RemoveItem;          // Adds the base class overload.
+    using tree_view_t::GetHighlightedItem;  // Adds the base class overload.
 
     HTREEITEM FindItem(const GUID & id) const noexcept;
 
-    HTREEITEM GetHighlightedItem(const POINT & pt) const noexcept;
-
-    node_t * GetSelectedItem() const noexcept;
-
-    bool RefreshItem(const GUID & id) const noexcept;
-
     bool IsExpanded(const GUID & id) const noexcept;
 
-    bool RemoveItem(HTREEITEM hItem) const noexcept
-    {
-        return __super::RemoveItem(hItem);
-    }
-
-    void DrawItem(HDC hDC, HTREEITEM hItem, int level, int scrollX, const RECT & rcItem, HIMAGELIST imageList, uint32_t imageWidth, bool hasFolders, bool isHot, bool isFocused, bool isDragging) const noexcept;
+    void DrawNode(HDC hDC, HTREEITEM hItem, int level, int scrollX, const RECT & rcItem, HIMAGELIST imageList, uint32_t imageWidth, bool hasFolders, bool isHot, bool isFocused, bool isDragging) const noexcept;
 
     void MeasureDragImage(HTREEITEM hItem, RECT & rc) const noexcept final;
     void DrawDragImage(HDC hDC, HTREEITEM hItem, const RECT & rc) const noexcept final;
@@ -87,7 +88,7 @@ public:
     /// <summary>
     /// Walks the tree view starting at the specified node.
     /// </summary>
-    template<typename Visitor> bool WalkBranch(Visitor && visitor, const node_t * startNode) const noexcept
+    template<typename Visitor> bool WalkBranch(Visitor && visitor, const node_t * const startNode) const noexcept
     {
         if (startNode == nullptr)
             return false;
@@ -107,7 +108,7 @@ private:
     /// <summary>
     /// Serializes this instance to JSON.
     /// </summary>
-    template<typename Visitor> bool ToJSON_(HTREEITEM hItem, Visitor && visitor, json::array_t * nodes) const noexcept
+    template<typename Visitor> bool ToJSON_(HTREEITEM hItem, Visitor && visitor, json::array_t * const nodes) const noexcept
     {
         while (hItem != NULL)
         {
@@ -142,7 +143,7 @@ private:
     {
         while (hItem != NULL)
         {
-            const auto Node = (node_t *) GetData(hItem);
+            const auto Node = (node_t *) GetItemData(hItem);
 
             if (!visitor(Node))
                 return false;
@@ -168,7 +169,7 @@ private:
 
         while (hChild != NULL)
         {
-            const auto Node = (node_t *) GetData(hChild);
+            const auto Node = (node_t *) GetItemData(hChild);
 
             if (!visitor(Node))
                 return false;
@@ -181,4 +182,7 @@ private:
 
         return true; // Continue walking.
     }
+
+private:
+    HTHEME _hThemeTreeView = NULL;
 };

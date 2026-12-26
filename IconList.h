@@ -1,5 +1,5 @@
 
-/** $VER: IconList.h (2026.07.12) **/
+/** $VER: IconList.h (2026.12.22) **/
 
 #pragma once
 

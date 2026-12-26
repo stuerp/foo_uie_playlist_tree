@@ -1,5 +1,5 @@
 
-/** $VER: CUIElement.h (2026.07.25) P. Stuer - Columns User Interface support **/
+/** $VER: CUIElement.h (2026.12.23) P. Stuer - Columns User Interface support **/
 
 #pragma once
 
@@ -18,14 +18,15 @@ class cui_color_client_t;
 class cui_element_t : public playlist_uielement_t, public uie::window
 {
 public:
-    cui_element_t();
+    cui_element_t() = default;
 
     cui_element_t(const cui_element_t &) = delete;
-    cui_element_t & operator=(const cui_element_t &) = delete;
     cui_element_t(cui_element_t &&) = delete;
+
+    cui_element_t & operator=(const cui_element_t &) = delete;
     cui_element_t & operator=(cui_element_t &&) = delete;
 
-    virtual ~cui_element_t() { }
+    virtual ~cui_element_t() = default;
 
     #pragma region uie::window
 
@@ -92,6 +93,9 @@ public:
 
     void GetColors() noexcept final;
     void GetFonts() noexcept final;
+
+protected:
+    bool ProcessKeyboardShortcut(WPARAM key) noexcept override;
 
 private:
     window_host_ptr _Host;

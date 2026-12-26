@@ -1,5 +1,5 @@
 
-/** $VER: PlaylistsUIElement.h (2026.08.14) P. Stuer **/
+/** $VER: PlaylistsUIElement.h (2026.12.26) P. Stuer **/
 
 #pragma once
 
@@ -26,8 +26,9 @@ public:
     playlist_uielement_t();
 
     playlist_uielement_t(const playlist_uielement_t &) = delete;
-    playlist_uielement_t & operator=(const playlist_uielement_t &) = delete;
     playlist_uielement_t(playlist_uielement_t &&) = delete;
+
+    playlist_uielement_t & operator=(const playlist_uielement_t &) = delete;
     playlist_uielement_t & operator=(playlist_uielement_t &&) = delete;
 
     virtual ~playlist_uielement_t();
@@ -36,13 +37,22 @@ public:
     void DropFiles(IDataObject * dataObject) noexcept;
 
     void Refresh() noexcept;
+    bool SelectTrackInPlaylist(const GUID & id, size_t trackIndex) noexcept;
 
     void OnColorsChanged() noexcept override;
     void OnFontsChanged() noexcept override;
 
 protected:
     void SetConfiguration(const char * data, size_t size) noexcept;
-    std::string GetConfiguration() const noexcept;
+    std::string GetConfiguration(bool format) const noexcept;
+
+    /// <summary>
+    /// Work-around for ColumnsUI.
+    /// </summary>
+    virtual bool ProcessKeyboardShortcut(WPARAM key) noexcept
+    {
+        return false;
+    }
 
     static std::string GetDefaultConfiguration() noexcept;
 
@@ -83,6 +93,10 @@ private:
 
     HBRUSH OnCtlColorEdit(CDCHandle dc, CEdit edit) const noexcept;
 
+    void OnContextMenu(CWindow wnd, CPoint point) noexcept;
+
+    void ShowContextMenu(POINT pt, HTREEITEM hSelectedItem) noexcept;
+
     BEGIN_MSG_MAP_EX(playlist_uielement_t)
         MSG_WM_CREATE(OnCreate)
         MSG_WM_DESTROY(OnDestroy)
@@ -99,6 +113,7 @@ private:
         COMMAND_HANDLER_EX(IDC_EDITBOX, EN_CHANGE, OnEditChange)
         MSG_WM_COMMAND(OnCommand)
         MSG_WM_CTLCOLOREDIT(OnCtlColorEdit)
+        MSG_WM_CONTEXTMENU(OnContextMenu)
 
         NOTIFY_HANDLER_EX(IDC_TREEVIEW, NM_CUSTOMDRAW, OnCustomDraw)
         NOTIFY_HANDLER_EX(IDC_TREEVIEW, NM_RCLICK, OnRightClick)
@@ -169,27 +184,31 @@ private:
 
     #pragma region folder_callback_t
 
-	void OnFolderCreated(const GUID & id, const std::string & name) noexcept override;
-	void OnFolderRemoving(const GUID & id) noexcept override;
-	void OnFolderRemoved(const GUID & id) noexcept override;
-	void OnFolderRenamed(const GUID & id, const std::string & oldName, const std::string & newName) noexcept override;
+    void OnFolderCreated(const GUID & id, const std::string & name) noexcept override;
+    void OnFolderRemoving(const GUID & id) noexcept override;
+    void OnFolderRemoved(const GUID & id) noexcept override;
+    void OnFolderRenamed(const GUID & id, const std::string & oldName, const std::string & newName) noexcept override;
 
     #pragma endregion
 
-    void FromJSON(json object) noexcept;
-    void FromJSON(json object, const GUID & parentId) noexcept;
+    void DeserializeNodes(const json & object) noexcept;
+    void DeserializeNodes(const json & object, const GUID & parentId) noexcept;
+
+    json::array_t SerializeNodes() const noexcept;
 
     void SelectPlaylist(size_t playlistIndex) const noexcept;
 
     HRESULT InitImageList() noexcept;
 
     void ModifyFilterMask(uint32_t newFilterMask) const noexcept;
-    bool IsProhibited(const node_t * node, uint32_t filterMask) const noexcept;
+    bool IsProhibited(const node_t * const node, uint32_t filterMask) const noexcept;
+
+    void Import(HWND hWnd);
+    void Export(HWND hWnd);
 
     LONG CalculateEditHeight(HWND hWnd, HFONT hFont) noexcept;
 
     HRESULT AttachAutoComplete(HWND hWnd) noexcept;
-//  HRESULT AttachFuzzyAutoComplete(HWND hWnd) noexcept;
     void ResetAutoComplete() noexcept;
 
 protected:
@@ -209,9 +228,11 @@ private:
     treeview_subclass_t _TreeViewSubclass;
     edit_subclass_t _EditSubclass;
 
+    bool _IsOLEInitialized = false;
     bool _IsPlaying = false;
     bool _IgnoreNotifications = false;
     bool _IsUser = false;
+    bool _HasImages = false;            // True if the image list has at least one non-empty icon.
 
     drop_target_t * _DropTarget = nullptr;
 
@@ -228,8 +249,9 @@ public:
     incoming_item_filter_callback_t(size_t playlistIndex, bool selectDroppedItems) : _PlaylistIndex(playlistIndex), _SelectDroppedItems(selectDroppedItems) { }
 
     incoming_item_filter_callback_t(const incoming_item_filter_callback_t &) = delete;
-    incoming_item_filter_callback_t & operator=(const incoming_item_filter_callback_t &) = delete;
     incoming_item_filter_callback_t(incoming_item_filter_callback_t &&) = delete;
+
+    incoming_item_filter_callback_t & operator=(const incoming_item_filter_callback_t &) = delete;
     incoming_item_filter_callback_t & operator=(incoming_item_filter_callback_t &&) = delete;
 
     virtual ~incoming_item_filter_callback_t() = default;

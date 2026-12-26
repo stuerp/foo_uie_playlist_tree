@@ -1,5 +1,5 @@
 
-/** $VER: DUIElement.h (2026.07.25) P. Stuer - Implements Default User Interface support **/
+/** $VER: DUIElement.h (2026.12.23) P. Stuer - Implements Default User Interface support **/
 
 #pragma once
 
@@ -17,11 +17,12 @@ public:
     dui_element_t(ui_element_config::ptr data, ui_element_instance_callback::ptr callback);
 
     dui_element_t(const dui_element_t &) = delete;
-    dui_element_t & operator=(const dui_element_t &) = delete;
     dui_element_t(dui_element_t &&) = delete;
+
+    dui_element_t & operator=(const dui_element_t &) = delete;
     dui_element_t & operator=(dui_element_t &&) = delete;
 
-    virtual ~dui_element_t() { };
+    virtual ~dui_element_t() = default;
 
     #pragma region ui_element_instance
 

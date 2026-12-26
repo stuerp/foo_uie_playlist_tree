@@ -1,5 +1,5 @@
 
-/** $VER: TreeView.cpp (2026.08.14) P. Stuer **/
+/** $VER: TreeView.cpp (2026.12.26) P. Stuer **/
 
 #include "pch.h"
 
@@ -23,6 +23,8 @@ bool tree_view_t::Create(HWND hWndParent, size_t id) noexcept
     if (_hTreeView == NULL)
         return false;
 
+    _IsAttached = false;
+
     return true;
 }
 
@@ -34,7 +36,9 @@ void tree_view_t::Destroy() noexcept
     if (_hTreeView == NULL)
         return;
 
-    ::DestroyWindow(_hTreeView);
+    if (!_IsAttached)
+        ::DestroyWindow(_hTreeView);
+
     _hTreeView = NULL;
 }
 
@@ -48,7 +52,15 @@ void tree_view_t::Attach(HWND hTreeView) noexcept
     _hTreeView = hTreeView;
     _Id = (size_t) ::GetWindowLongPtrW(_hTreeView, GWLP_ID);
 
-    _IsAttached = false;
+    _IsAttached = true;
+}
+
+/// <summary>
+/// Removes all items from the treeview.
+/// </summary>
+bool tree_view_t::Clear() noexcept
+{
+    return (bool) TreeView_DeleteAllItems(_hTreeView);
 }
 
 /// <summary>
@@ -113,12 +125,12 @@ void tree_view_t::Redraw() const noexcept
 /// </summary>
 bool tree_view_t::RedrawItem(HTREEITEM hItem) const noexcept
 {
-    RECT r;
+    RECT rc;
 
-    if (!TreeView_GetItemRect(_hTreeView, hItem, &r, FALSE))
+    if (!TreeView_GetItemRect(_hTreeView, hItem, &rc, FALSE))
         return false;
 
-    return (bool) ::InvalidateRect(Get(), &r, TRUE);
+    return (bool) ::InvalidateRect(Get(), &rc, TRUE);
 }
 
 /// <summary>
@@ -255,23 +267,23 @@ void tree_view_t::MoveItem(HTREEITEM hPivotItem, HTREEITEM hChildItem, DropZone 
 /// </summary>
 HTREEITEM tree_view_t::GetHighlightedItem(const POINT & pt) const noexcept
 {
-    TVHITTESTINFO ht = { .pt = pt };
+    TVHITTESTINFO tvhi = { .pt = pt };
 
-    ::ScreenToClient(_hTreeView, &ht.pt);
+    ::ScreenToClient(_hTreeView, &tvhi.pt);
 
-    auto hItem = TreeView_HitTest(_hTreeView, &ht);
+    const auto hHitItem = TreeView_HitTest(_hTreeView, &tvhi);
 
-    return hItem;
+    return hHitItem;
 }
 
 /// <summary>
 /// Gets the text of the specified item.
 /// </summary>
-bool tree_view_t::GetText(HTREEITEM hItem, std::string & text) const noexcept
+bool tree_view_t::GetItemText(HTREEITEM hItem, std::string & text) const noexcept
 {
     std::wstring Text;
 
-    if (!GetText(hItem, Text))
+    if (!GetItemText(hItem, Text))
         return false;
 
     text = msc::WideToUTF8(Text);
@@ -282,7 +294,7 @@ bool tree_view_t::GetText(HTREEITEM hItem, std::string & text) const noexcept
 /// <summary>
 /// Gets the text of the specified item.
 /// </summary>
-bool tree_view_t::GetText(HTREEITEM hItem, std::wstring & text) const noexcept
+bool tree_view_t::GetItemText(HTREEITEM hItem, std::wstring & text) const noexcept
 {
     text.resize(256);
 
@@ -290,7 +302,7 @@ bool tree_view_t::GetText(HTREEITEM hItem, std::wstring & text) const noexcept
     {
         .mask       = TVIF_TEXT,
         .hItem      = hItem,
-        .pszText    = (LPWSTR) text.c_str(),
+        .pszText    = (LPWSTR) text.data(),
         .cchTextMax = (int) text.size(),
     };
 
@@ -303,7 +315,7 @@ bool tree_view_t::GetText(HTREEITEM hItem, std::wstring & text) const noexcept
 /// <summary>
 /// Sets the text of the specified item.
 /// </summary>
-bool tree_view_t::SetText(HTREEITEM hItem, const std::string & text) const noexcept
+bool tree_view_t::SetItemText(HTREEITEM hItem, const std::string & text) const noexcept
 {
     std::wstring Text = msc::UTF8ToWide(text.c_str());
 
@@ -320,7 +332,7 @@ bool tree_view_t::SetText(HTREEITEM hItem, const std::string & text) const noexc
 /// <summary>
 /// Gets the state of the specified item.
 /// </summary>
-bool tree_view_t::GetState(HTREEITEM hItem, UINT & state) const noexcept
+bool tree_view_t::GetItemState(HTREEITEM hItem, UINT & state) const noexcept
 {
     TVITEMEXW tvi =
     {
@@ -340,7 +352,7 @@ bool tree_view_t::GetState(HTREEITEM hItem, UINT & state) const noexcept
 /// <summary>
 /// Sets the state of the specified item.
 /// </summary>
-bool tree_view_t::SetState(HTREEITEM hItem, UINT state, UINT stateMask) const noexcept
+bool tree_view_t::SetItemState(HTREEITEM hItem, UINT state, UINT stateMask) const noexcept
 {
     TVITEMEXW tvi =
     {
@@ -359,7 +371,7 @@ bool tree_view_t::SetState(HTREEITEM hItem, UINT state, UINT stateMask) const no
 /// <summary>
 /// Gets the data associated with the item.
 /// </summary>
-void * tree_view_t::GetData(HTREEITEM hItem) const noexcept
+void * tree_view_t::GetItemData(HTREEITEM hItem) const noexcept
 {
     TVITEMEXW tvi
     {
@@ -398,11 +410,21 @@ void tree_view_t::BeginDrag(const NMTREEVIEWW * nmtv) noexcept
 
     // Begin the drag operation.
     if (!::ImageList_BeginDrag(_hDragImageList, 0, dx, dy))
+    {
+        ::ImageList_Destroy(_hDragImageList);
+        _hDragImageList = NULL;
+
         return;
+    }
 
     // Lock the tree view.
     if (!::ImageList_DragEnter(_hTreeView, nmtv->ptDrag.x, nmtv->ptDrag.y))
+    {
+        ::ImageList_Destroy(_hDragImageList);
+        _hDragImageList = NULL;
+
         return;
+    }
 
 //  ::ShowCursor(FALSE);
     ::SetCapture(::GetParent(_hTreeView));
@@ -446,7 +468,7 @@ void tree_view_t::DragMove(const POINT & point) noexcept
 
     if ((_hDropTarget != NULL) && (_hDropTarget != _hDragSource))
     {
-        RECT rc = { };
+        RECT rc;
 
         if (TreeView_GetItemRect(_hTreeView, _hDropTarget, &rc, TRUE))
         {
@@ -514,7 +536,7 @@ void tree_view_t::EndDrag(bool isDragCancelled) noexcept
     // Remove the insertion marker.
     TreeView_SetInsertMark(_hTreeView, NULL, FALSE);
 
-    // Move the item and its children. If hDropTarget is NULL the node gets added to the end of the tree.
+    // Move the item and its children. If hDropTarget is NULL the node drop is ignored.
     if (((_hDropTarget == NULL) || ((_hDropTarget != NULL) && (_hDropTarget != _hDragSource) && AllowDrop(_DropZone))) && !isDragCancelled)
     {
         MoveItem(_hDropTarget, _hDragSource, _DropZone);
@@ -534,7 +556,7 @@ void tree_view_t::EndDrag(bool isDragCancelled) noexcept
     }
 
     ::ReleaseCapture();
-//  ::ShowCursor(TRUE);
+
     ::SetCursor(::LoadCursorW(NULL, IDC_ARROW));
 
     _hDragSource = NULL;

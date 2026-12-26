@@ -1,5 +1,5 @@
 
-/** $VER: PlaylistsTreeView.cpp (2026.08.04) P. Stuer **/
+/** $VER: PlaylistsTreeView.cpp (2026.12.23) P. Stuer **/
 
 #include "pch.h"
 
@@ -12,34 +12,36 @@
 /// <summary>
 /// Gets the text of the specified item.
 /// </summary>
-bool playlist_tree_view_t::GetText(const GUID & id, std::string & text) const noexcept
+bool playlist_tree_view_t::GetNodeText(const GUID & id, std::string & text) const noexcept
 {
     HTREEITEM hItem = FindItem(id);
 
     if (hItem == NULL)
         return false;
 
-    return __super::GetText(hItem, text);
+    return __super::GetItemText(hItem, text);
 }
 
 /// <summary>
-/// Sets the name of the specified item.
+/// Sets the name of the specified node.
 /// </summary>
-bool playlist_tree_view_t::SetName(const GUID & id, const std::string & name) const noexcept
+bool playlist_tree_view_t::SetNodeName(const GUID & id, const std::string & name) const noexcept
 {
     HTREEITEM hItem = FindItem(id);
 
     if (hItem == NULL)
         return false;
 
-    auto Node = (node_t *) GetData(hItem);
+    auto Node = (node_t *) GetItemData(hItem);
 
     if (Node == nullptr)
         return false;
 
     Node->Name = name;
+    Node->FormattedText.clear();
 
-    RedrawItem(hItem);
+//  RedrawItem(hItem);
+    __super::RefreshItem(hItem);
 
     return true;
 }
@@ -47,7 +49,7 @@ bool playlist_tree_view_t::SetName(const GUID & id, const std::string & name) co
 /// <summary>
 /// Adds an item.
 /// </summary>
-node_t * playlist_tree_view_t::AddItem(const GUID & parentId, const GUID & insertAfterId, const GUID & id, const std::string & name, bool isFolder, bool isExpanded, bool isFrozen) const noexcept
+node_t * playlist_tree_view_t::AddNode(const GUID & parentId, const GUID & insertAfterId, const GUID & id, const std::string & name, bool isFolder, bool isExpanded, bool isFrozen) const noexcept
 {
     auto Node = new node_t(id, name, isFolder, isFrozen);
 
@@ -78,7 +80,7 @@ node_t * playlist_tree_view_t::AddItem(const GUID & parentId, const GUID & inser
 /// <summary>
 /// Removes the specified item.
 /// </summary>
-bool playlist_tree_view_t::RemoveItem(const GUID & id) const noexcept
+bool playlist_tree_view_t::RemoveNode(const GUID & id) const noexcept
 {
     HTREEITEM hItem = FindItem(id);
 
@@ -91,7 +93,7 @@ bool playlist_tree_view_t::RemoveItem(const GUID & id) const noexcept
 /// <summary>
 /// Selects the specified id.
 /// </summary>
-bool playlist_tree_view_t::SelectItem(const GUID & id) const noexcept
+bool playlist_tree_view_t::SelectNode(const GUID & id) const noexcept
 {
     HTREEITEM hItem = FindItem(id);
 
@@ -104,17 +106,18 @@ bool playlist_tree_view_t::SelectItem(const GUID & id) const noexcept
 /// <summary>
 /// Selects the item with the specified name.
 /// </summary>
-bool playlist_tree_view_t::SelectItem(const std::string & name) const noexcept
+bool playlist_tree_view_t::SelectNode(const std::string & name) const noexcept
 {
-    bool IsSelected = false;
+    HTREEITEM hSelectedItem = NULL;
 
     __super::Walk([&](HTREEITEM hItem, void * context) -> bool
     {
-        auto Node = (const node_t *) GetData(hItem);
+        auto Node = (const node_t * const) GetItemData(hItem);
 
         if ((Node != nullptr) && (Node->Name == name))
         {
-            IsSelected = SelectItem(hItem);
+            if (SelectItem(hItem))
+                hSelectedItem = hItem;
 
             return false;
         }
@@ -122,7 +125,7 @@ bool playlist_tree_view_t::SelectItem(const std::string & name) const noexcept
         return true; // Continue walking.
     });
 
-    return IsSelected;
+    return (hSelectedItem != NULL);
 }
 
 /// <summary>
@@ -137,7 +140,7 @@ HTREEITEM playlist_tree_view_t::FindItem(const GUID & id) const noexcept
 
     __super::Walk([&](HTREEITEM hItem, void * context) -> bool
     {
-        auto Node = (const node_t *) GetData(hItem);
+        auto Node = (const node_t * const) GetItemData(hItem);
 
         if ((Node != nullptr) && (Node->Id == id))
         {
@@ -153,26 +156,16 @@ HTREEITEM playlist_tree_view_t::FindItem(const GUID & id) const noexcept
 }
 
 /// <summary>
-/// Gets the item at the specified point.
-/// </summary>
-HTREEITEM playlist_tree_view_t::GetHighlightedItem(const POINT & pt) const noexcept
-{
-    auto hItem = __super::GetHighlightedItem(pt);
-
-    return hItem;
-}
-
-/// <summary>
 /// Gets the selected item.
 /// </summary>
-node_t * playlist_tree_view_t::GetSelectedItem() const noexcept
+node_t * playlist_tree_view_t::GetSelectedNode() const noexcept
 {
     auto hItem = __super::GetSelectedItem();
 
     if (hItem == NULL)
         return nullptr;
 
-    auto Node = (node_t *) GetData(hItem);
+    auto Node = (node_t *) GetItemData(hItem);
 
     return Node;
 }
@@ -180,12 +173,17 @@ node_t * playlist_tree_view_t::GetSelectedItem() const noexcept
 /// <summary>
 /// Refreshes the specified item.
 /// </summary>
-bool playlist_tree_view_t::RefreshItem(const GUID & id) const noexcept
+bool playlist_tree_view_t::RefreshNode(const GUID & id) const noexcept
 {
     HTREEITEM hItem = FindItem(id);
 
     if (hItem == NULL)
         return false;
+
+    auto Node = (node_t *) GetItemData(hItem);
+
+    if (Node != nullptr)
+        Node->FormattedText.clear();
 
     __super::RefreshItem(hItem);
 
@@ -204,7 +202,7 @@ bool playlist_tree_view_t::IsExpanded(const GUID & id) const noexcept
 
     UINT State = 0;
 
-    if (!GetState(hItem, State))
+    if (!GetItemState(hItem, State))
         return false;
 
     return ((State & TVIS_EXPANDED) == TVIS_EXPANDED);
@@ -231,7 +229,7 @@ bool playlist_tree_view_t::AllowDrop(DropZone dropZone) noexcept
     if (_hDropTarget == NULL)
         return false;
 
-    auto Node = (const node_t *) GetData(_hDropTarget);
+    auto Node = (const node_t * const) GetItemData(_hDropTarget);
 
     if (Node == nullptr)
         return false;
@@ -242,7 +240,7 @@ bool playlist_tree_view_t::AllowDrop(DropZone dropZone) noexcept
 /// <summary>
 /// Draws a treeview item.
 /// </summary>
-void playlist_tree_view_t::DrawItem(HDC hDC, HTREEITEM hItem, int level, int scrollX, const RECT & rcItem, HIMAGELIST imageList, uint32_t imageWidth, bool hasFolders, bool isHot, bool isFocused, bool isDragImage) const noexcept
+void playlist_tree_view_t::DrawNode(HDC hDC, HTREEITEM hItem, int level, int scrollX, const RECT & rcItem, HIMAGELIST imageList, uint32_t imageWidth, bool hasFolders, bool isHot, bool isFocused, bool isDragImage) const noexcept
 {
     const auto HasFocus = (::GetFocus() == Get());
 
@@ -258,14 +256,14 @@ void playlist_tree_view_t::DrawItem(HDC hDC, HTREEITEM hItem, int level, int scr
         .cchTextMax = _countof(Text),
     };
 
-    TreeView_GetItem(Get(), &tvi);
+    if (!TreeView_GetItem(Get(), &tvi))
+        return;
 
     const auto IsSelected    = ((tvi.state & TVIS_SELECTED)    != 0) & !isDragImage;
     const auto IsHighlighted = ((tvi.state & TVIS_DROPHILITED) != 0) & !isDragImage;
 
     // Calculate the start position of the item content.
-
-const auto Indent = TreeView_GetIndent(Get());
+    const auto Indent = TreeView_GetIndent(Get());
 
     RECT rc = rcItem;
 
@@ -277,7 +275,8 @@ const auto Indent = TreeView_GetIndent(Get());
     // Get bounding rectangle of the item text.
     RECT rcText;
 
-    TreeView_GetItemRect(Get(), hItem, &rcText, TRUE);
+    if (!TreeView_GetItemRect(Get(), hItem, &rcText, TRUE))
+        return;
 
     const LONG TextWidth  = rcText.right  - rcText.left;
     const LONG TextHeight = rcText.bottom - rcText.top;
@@ -290,29 +289,26 @@ const auto Indent = TreeView_GetIndent(Get());
         {
             SIZE GlyphSize = { (LONG) imageWidth, (LONG) imageWidth };
 
-            HTHEME hTheme = ::OpenThemeData(Get(), L"TREEVIEW");
+            if (_hThemeTreeView)
+                ::GetThemePartSize(_hThemeTreeView, NULL, TVP_GLYPH, GLPS_CLOSED, NULL, TS_TRUE, &GlyphSize);
 
-            if (hTheme)
-            {
-                ::GetThemePartSize(hTheme, NULL, TVP_GLYPH, GLPS_CLOSED, NULL, TS_TRUE, &GlyphSize);
+            // Center the chevron inside the indentation area.
+            const LONG ChevronWidth = TextHeight;
 
-                ::CloseThemeData(hTheme);
-            }
-
-            RECT rcChevron = { rc.left, rc.top, rcChevron.left + GlyphSize.cx, rc.bottom };
+            RECT rcChevron = { rc.left, rc.top, rc.left + ChevronWidth, rc.bottom };
 
             const auto hOldFont = ::SelectObject(hDC, _Theme.GetIconFont());
 
-        //  const wchar_t * ChevronLeft  = L"\uE76B";
+         // const wchar_t * ChevronLeft  = L"\uE76B";
             const wchar_t * ChevronRight = L"\uE76C";
             const wchar_t * ChevronDown  = L"\uE70D";
-        //  const wchar_t * ChevronUp    = L"\uE70E";
+         // const wchar_t * ChevronUp    = L"\uE70E";
 
             const DTTOPTS Options =
             {
-                .dwSize = sizeof(Options),
+                .dwSize  = sizeof(Options),
                 .dwFlags = DTT_TEXTCOLOR,
-                .crText = _Theme.GetWindowTextColor()
+                .crText  = _Theme.GetWindowTextColor()
             };
 
             constexpr DWORD Flags = DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX;
@@ -322,6 +318,7 @@ const auto Indent = TreeView_GetIndent(Get());
             ::SelectObject(hDC, hOldFont);
         }
 
+        // Move the left coordinate of the rectangle past the chevron.
         rc.left += TextHeight;
     }
 
@@ -366,6 +363,7 @@ const auto Indent = TreeView_GetIndent(Get());
 
         ::ImageList_Draw(imageList, tvi.iImage, hDC, rc.left + dx, rc.top + dy, ILD_TRANSPARENT);
 
+        // Move the left coordinate of the rectangle past the image.
         rc.left += ImageWidth;
     }
 
@@ -375,9 +373,9 @@ const auto Indent = TreeView_GetIndent(Get());
 
         const DTTOPTS Options =
         {
-            .dwSize = sizeof(Options),
+            .dwSize  = sizeof(Options),
             .dwFlags = DTT_TEXTCOLOR,
-            .crText = Color
+            .crText  = Color
         };
 
         rc.right = rc.left + TextWidth;
@@ -425,5 +423,5 @@ void playlist_tree_view_t::DrawDragImage(HDC hDC, HTREEITEM hItem, const RECT & 
 
     ::FillRect(hDC, &rcItem, _Theme.GetWindowBrush());
 
-    DrawItem(hDC, hItem, 0, 0, rcItem, hImageList, (uint32_t) IconWidth, false, false, false, true);
+    DrawNode(hDC, hItem, 0, 0, rcItem, hImageList, (uint32_t) IconWidth, false, false, false, true);
 }

@@ -1,5 +1,5 @@
 
-/** $VER: CUIFontClient.h (2026.07.25) P. Stuer - Columns User Interface support **/
+/** $VER: CUIFontClient.h (2026.12.18) P. Stuer - Columns User Interface support **/
 
 #pragma once
 
@@ -15,14 +15,15 @@ class cui_element_t;
 class cui_font_client_t : public cui::fonts::client
 {
 public:
-    cui_font_client_t() { }
+    cui_font_client_t() = default;
 
     cui_font_client_t(const cui_font_client_t &) = delete;
-    cui_font_client_t & operator=(const cui_font_client_t &) = delete;
     cui_font_client_t(cui_font_client_t &&) = delete;
+
+    cui_font_client_t & operator=(const cui_font_client_t &) = delete;
     cui_font_client_t & operator=(cui_font_client_t &&) = delete;
 
-    virtual ~cui_font_client_t() { }
+    virtual ~cui_font_client_t() = default;
 
     #pragma region cui::fonts::client
 

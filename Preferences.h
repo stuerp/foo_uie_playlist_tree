@@ -1,18 +1,20 @@
 
-/** $VER: Preferences.h (2026.08.14) **/
+/** $VER: Preferences.h (2026.12.26) **/
 
 #pragma once
 
-#define IDC_TEXT_FORMAT         1000
-#define IDC_TOOL_TIP            1001
-#define IDC_NODE_TYPE           1002
-#define IDC_IMAGE_SIZE          1003
-#define IDC_FILE_PATH           1004
-#define IDC_FILE_PATH_SELECT    1005
-#define IDC_IMAGE_LIST          1006
-#define IDC_QUICK_SEARCH        1007
-#define IDC_HSCROLLBAR          1008
-#define IDC_EXPAND_DROP_TARGET  1009
+#define IDC_TEXT_FORMAT             1000
+#define IDC_TOOL_TIP                1001
+#define IDC_NODE_TYPE               1002
+#define IDC_IMAGE_SIZE              1003
+#define IDC_FILE_PATH               1004
+#define IDC_FILE_PATH_SELECT        1005
+#define IDC_IMAGE_LIST              1006
+#define IDC_QUICK_SEARCH            1007
+#define IDC_HSCROLLBAR              1008
+#define IDC_EXPAND_DROP_TARGET      1009
+#define IDC_ACTIVATE_DROP_TARGET    1010
+#define IDC_DRAW_NODE_IMAGES        1011
 
 #define IDC_LOG_LEVEL           9999
 
@@ -123,7 +125,7 @@
 
 /** Quick Search **/
 
-// Checkbox: Quick Search
+// Checkbox
 #define W_A24   70
 #define H_A24   H_CHB
 #define X_A24   X_A18
@@ -131,7 +133,7 @@
 
 /** Horizontal scrollbar **/
 
-// Checkbox: Horizontal scrollbar
+// Checkbox
 #define W_A25   78
 #define H_A25   H_CHB
 #define X_A25   X_A24
@@ -139,11 +141,27 @@
 
 /** Expand drop target **/
 
-// Checkbox: Expand drop target
+// Checkbox
 #define W_A26   78
 #define H_A26   H_CHB
 #define X_A26   X_A25
 #define Y_A26   Y_A25 + H_A25 + IY
+
+/** Activate drop target **/
+
+// Checkbox
+#define W_A27   78
+#define H_A27   H_CHB
+#define X_A27   X_A26
+#define Y_A27   Y_A26 + H_A26 + IY
+
+/** Node images **/
+
+// Checkbox
+#define W_A28   78
+#define H_A28   H_CHB
+#define X_A28   X_A27
+#define Y_A28   Y_A27 + H_A27 + IY
 
 // Groupbox: Component
 #define X_A99   0

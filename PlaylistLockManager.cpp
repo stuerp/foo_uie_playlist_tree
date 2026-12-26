@@ -40,8 +40,9 @@ public:
     playlist_lock_manager_impl() = default;
 
     playlist_lock_manager_impl(const playlist_lock_manager_impl &) = delete;
-    playlist_lock_manager_impl & operator=(const playlist_lock_manager_impl &) = delete;
     playlist_lock_manager_impl(playlist_lock_manager_impl &&) = delete;
+
+    playlist_lock_manager_impl & operator=(const playlist_lock_manager_impl &) = delete;
     playlist_lock_manager_impl & operator=(playlist_lock_manager_impl &&) = delete;
 
     virtual ~playlist_lock_manager_impl() = default;
@@ -65,7 +66,7 @@ public:
         {
             HRESULT hr = UnlockPlaylist(id);
 
-            if (!SUCCEEDED(hr))
+            if (FAILED(hr))
                 return hr; // Already locked but not by me.
         }
 

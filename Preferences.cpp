@@ -1,5 +1,5 @@
 
-/** $VER: Preferences.cpp (2026.08.14) P. Stuer **/
+/** $VER: Preferences.cpp (2026.12.26) P. Stuer **/
 
 #include "pch.h"
 
@@ -8,6 +8,7 @@
 #include <helpers/atl-misc.h>
 #include <helpers/DarkMode.h>
 
+#include <format>
 #include <ranges>
 #include <cctype>
 
@@ -17,6 +18,7 @@
 #include "Tracker.h"
 #include "Resources.h"
 #include "Preferences.h"
+#include "SharedState.h"
 #include "State.h"
 #include "IconList.h"
 #include "ImageList.h"
@@ -33,12 +35,10 @@ class preferences_t : public CDialogImpl<preferences_t>, public preferences_page
 public:
     preferences_t(preferences_page_callback::ptr callback) : m_bMsgHandled(FALSE), _Callback(callback)
     {
-        _Theme.Initialize(m_hWnd, true);
-
         icon_list_t::Register(THIS_HINSTANCE);
     }
 
-    virtual ~preferences_t() { }
+    virtual ~preferences_t() = default;
 
     enum
     {
@@ -75,7 +75,14 @@ public:
     /// </summary>
     virtual void apply() final
     {
-        _State = _NewState;
+        {
+            auto * State = shared_state_t::Instance().Get();
+
+            if (State == nullptr)
+                return;
+
+            *State = _NewState;
+        }
 
         auto CurrentElement = _UIElementTracker.GetCurrent();
 
@@ -108,18 +115,20 @@ public:
         MSG_WM_CTLCOLORDLG(OnCtlColorDlg)
     #endif
 
-        COMMAND_HANDLER_EX(IDC_TEXT_FORMAT,         EN_CHANGE,      OnEditChange)
-        COMMAND_HANDLER_EX(IDC_TOOL_TIP,            EN_CHANGE,      OnEditChange)
-        COMMAND_HANDLER_EX(IDC_FILE_PATH,           EN_CHANGE,      OnEditChange)
-        COMMAND_HANDLER_EX(IDC_IMAGE_SIZE,          EN_KILLFOCUS,   OnEditKillFocus)
+        COMMAND_HANDLER_EX(IDC_TEXT_FORMAT,             EN_CHANGE,      OnEditChange)
+        COMMAND_HANDLER_EX(IDC_TOOL_TIP,                EN_CHANGE,      OnEditChange)
+        COMMAND_HANDLER_EX(IDC_FILE_PATH,               EN_CHANGE,      OnEditChange)
+        COMMAND_HANDLER_EX(IDC_IMAGE_SIZE,              EN_KILLFOCUS,   OnEditKillFocus)
 
-        COMMAND_HANDLER_EX(IDC_NODE_TYPE,           CBN_SELCHANGE,  OnSelectionChange)
-        COMMAND_HANDLER_EX(IDC_LOG_LEVEL,           CBN_SELCHANGE,  OnSelectionChange)
+        COMMAND_HANDLER_EX(IDC_NODE_TYPE,               CBN_SELCHANGE,  OnSelectionChange)
+        COMMAND_HANDLER_EX(IDC_LOG_LEVEL,               CBN_SELCHANGE,  OnSelectionChange)
 
-        COMMAND_HANDLER_EX(IDC_FILE_PATH_SELECT,    BN_CLICKED,     OnButtonClick)
-        COMMAND_HANDLER_EX(IDC_QUICK_SEARCH,        BN_CLICKED,     OnButtonClick)
-        COMMAND_HANDLER_EX(IDC_HSCROLLBAR,          BN_CLICKED,     OnButtonClick)
-        COMMAND_HANDLER_EX(IDC_EXPAND_DROP_TARGET,  BN_CLICKED,     OnButtonClick)
+        COMMAND_HANDLER_EX(IDC_FILE_PATH_SELECT,        BN_CLICKED,     OnButtonClick)
+        COMMAND_HANDLER_EX(IDC_QUICK_SEARCH,            BN_CLICKED,     OnButtonClick)
+        COMMAND_HANDLER_EX(IDC_HSCROLLBAR,              BN_CLICKED,     OnButtonClick)
+        COMMAND_HANDLER_EX(IDC_EXPAND_DROP_TARGET,      BN_CLICKED,     OnButtonClick)
+        COMMAND_HANDLER_EX(IDC_ACTIVATE_DROP_TARGET,    BN_CLICKED,     OnButtonClick)
+        COMMAND_HANDLER_EX(IDC_DRAW_NODE_IMAGES,        BN_CLICKED,     OnButtonClick)
 
         MSG_WM_NOTIFY(OnNotify);
     END_MSG_MAP()
@@ -128,9 +137,9 @@ private:
     /// <summary>
     /// Initializes the dialog.
     /// </summary>
-    BOOL OnInitDialog(CWindow, LPARAM) noexcept
+    BOOL OnInitDialog(CWindow, LPARAM)
     {
-        const std::unordered_map<int, const char *> Tips =
+        static const std::unordered_map<int, const char *> Tips =
         {
             { IDC_TEXT_FORMAT, "Determines how the text of a tree node gets formatted using Title Formatting." },
             { IDC_TOOL_TIP, "Specifies Title Formatting for the tooltip displayed in the tree view." },
@@ -146,10 +155,27 @@ private:
             { IDC_QUICK_SEARCH, "Enable this setting to display the Quick Search text box at the bottom of the panel." },
             { IDC_HSCROLLBAR, "Enable this setting to display the horizontal scrollbar in the tree view when the node text becomes too long." },
             { IDC_EXPAND_DROP_TARGET, "Enable this setting to expand the drop target folder when dropping an item on it." },
+            { IDC_ACTIVATE_DROP_TARGET, "Enable this setting to activate the drop target folder when dropping an item on it." },
+            { IDC_DRAW_NODE_IMAGES, "Enable this setting to draw node images in the tree view." },
 
             // Component
             { IDC_LOG_LEVEL, "Sets the verbosity of the log information that gets written to the console." },
         };
+
+        {
+            const auto * State = shared_state_t::Instance().Get();
+
+            if (State == nullptr)
+            {
+                Log.AtError().Write(STR_COMPONENT_NAME " is not able to show preferences: Protocol error.");
+
+                return TRUE;
+            }
+
+            _NewState = *State;
+        }
+
+        _Theme.Initialize(m_hWnd, true);
 
         // Create the tooltip control.
         _ToolTipControl.Create(m_hWnd, nullptr, nullptr, TTS_ALWAYSTIP | TTS_NOANIMATE);
@@ -159,14 +185,21 @@ private:
             _ToolTipControl.SetMaxTipWidth(200);
 
             ::SetWindowTheme(_ToolTipControl, _DarkMode ? L"DarkMode_Explorer" : nullptr, nullptr);
+
+            for (const auto & [Id, Text] : Tips)
+            {
+                const auto hWnd = GetDlgItem(Id).m_hWnd;
+
+                if (hWnd == NULL)
+                    continue;
+
+                const auto TextW = msc::UTF8ToWide(Text);
+
+                _ToolTipControl.AddTool(CToolInfo(TTF_IDISHWND | TTF_SUBCLASS, m_hWnd, (UINT_PTR) hWnd, nullptr, (LPWSTR) TextW.c_str()));
+            }
         }
 
-        for (const auto & [Id, Text] : Tips)
-            _ToolTipControl.AddTool(CToolInfo(TTF_IDISHWND | TTF_SUBCLASS, m_hWnd, (UINT_PTR) GetDlgItem(Id).m_hWnd, nullptr, (LPWSTR) msc::UTF8ToWide(Text).c_str()));
-
         _DarkMode.AddDialogWithControls(*this);
-
-        _NewState = _State;
 
         InitializeControls();
 
@@ -178,6 +211,8 @@ private:
     /// </summary>
     void OnDestroy()
     {
+        SendDlgItemMessageW(IDC_IMAGE_LIST, ILM_SETIMAGELIST, 0, 0);
+
         _ImageList.Reset();
     }
 
@@ -197,6 +232,8 @@ private:
     void InitializeControls()
     {
         auto Scope = toggle_t(_IgnoreNotifications, true);
+
+        _NewState._ImageSize = std::clamp(_NewState._ImageSize, (uint32_t) 16, (uint32_t) 256);
 
         // Text Format
         {
@@ -237,11 +274,7 @@ private:
 
         // Image Size
         {
-            wchar_t Text[32];
-
-            _itow_s(std::clamp((int) _NewState._ImageSize, 16, 256), Text, _countof(Text), 10);
-
-            SetDlgItemTextW(IDC_IMAGE_SIZE, Text);
+            SetDlgItemTextW(IDC_IMAGE_SIZE, std::to_wstring(_NewState._ImageSize).c_str());
         }
 
         // Quick Search
@@ -257,6 +290,16 @@ private:
         // Expand Drop Target
         {
             SendDlgItemMessageW(IDC_EXPAND_DROP_TARGET, BM_SETCHECK, _NewState._ExpandDropTarget);
+        }
+
+        // Activate Drop Target
+        {
+            SendDlgItemMessageW(IDC_ACTIVATE_DROP_TARGET, BM_SETCHECK, _NewState._ActivateDropTarget);
+        }
+
+        // Draw Node Images
+        {
+            SendDlgItemMessageW(IDC_DRAW_NODE_IMAGES, BM_SETCHECK, _NewState._DrawNodeImages);
         }
 
         // Component
@@ -280,8 +323,11 @@ private:
     /// <summary>
     /// Handles an update of the selected item of a combo box.
     /// </summary>
-    void OnSelectionChange(UINT, int id, CWindow w) noexcept
+    void OnSelectionChange(UINT, int id, CWindow w)
     {
+        if (_IgnoreNotifications)
+            return;
+
         auto cb = (CComboBox) w;
 
         const auto SelectedIndex = cb.GetCurSel();
@@ -320,7 +366,7 @@ private:
     /// <summary>
     /// Handles a textbox change.
     /// </summary>
-    void OnEditChange(UINT, int id, CWindow wnd) noexcept
+    void OnEditChange(UINT, int id, CWindow wnd)
     {
         if (_IgnoreNotifications)
             return;
@@ -334,9 +380,11 @@ private:
                 auto Edit = (CEdit) wnd;
 
                 {
-                    Text.resize(1024);
+                    Text.resize((size_t) Edit.GetWindowTextLengthW() + 1);
 
-                    Edit.GetWindowTextW(Text.data(), (int) Text.size());
+                    const auto Length = Edit.GetWindowTextW(Text.data(), (int) Text.size());
+
+                    Text.resize((size_t) Length);
 
                     _NewState._TextFormat = msc::WideToUTF8(Text).c_str();
                 }
@@ -348,9 +396,11 @@ private:
                 auto Edit = (CEdit) wnd;
 
                 {
-                    Text.resize(1024);
+                    Text.resize((size_t) Edit.GetWindowTextLengthW() + 1);
 
-                    Edit.GetWindowTextW(Text.data(), (int) Text.size());
+                    const auto Length = Edit.GetWindowTextW(Text.data(), (int) Text.size());
+
+                    Text.resize((size_t) Length);
 
                     _NewState._ToolTipFormat = msc::WideToUTF8(Text).c_str();
                 }
@@ -364,9 +414,11 @@ private:
                 auto & Image = _NewState._Images[_SelectedImage];
 
                 {
-                    Text.resize(MAX_PATH);
+                    Text.resize((size_t) Edit.GetWindowTextLengthW() + 1);
 
-                    Edit.GetWindowTextW(Text.data(), (int) Text.size());
+                    const auto Length = Edit.GetWindowTextW(Text.data(), (int) Text.size());
+
+                    Text.resize((size_t) Length);
 
                     Image._FilePath  = msc::WideToUTF8(Text).c_str();
                     Image._IconIndex = 0;
@@ -383,7 +435,7 @@ private:
     /// <summary>
     /// Handles a textbox change.
     /// </summary>
-    void OnEditKillFocus(UINT, int id, CWindow wnd) noexcept
+    void OnEditKillFocus(UINT, int id, CWindow wnd)
     {
         if (_IgnoreNotifications)
             return;
@@ -393,21 +445,21 @@ private:
             auto Edit = (CEdit) wnd;
 
             {
-                wchar_t Text[32];
+                std::wstring Text(32, '\0');
 
-                Edit.GetWindowTextW(Text, (int) _countof(Text));
+                Edit.GetWindowTextW(Text.data(), (int) Text.size());
 
-                _NewState._ImageSize = (uint32_t) std::clamp(_wtoi(Text), 16, 256);
+                _NewState._ImageSize = (uint32_t) std::clamp(_wtoi(Text.c_str()), 16, 256);
 
                 // Convert the number back to text in case it got clamped.
-                _itow_s((int) _NewState._ImageSize, Text, _countof(Text), 10);
+                Text = std::to_wstring(_NewState._ImageSize);
 
                 const auto CaretIndex = Edit.GetCaretIndex();
 
                 {
                     auto Scope = toggle_t(_IgnoreNotifications, true);
 
-                    Edit.SetWindowTextW(Text);
+                    Edit.SetWindowTextW(Text.c_str());
                 }
 
                 Edit.SetCaretIndex(CaretIndex);
@@ -424,15 +476,22 @@ private:
     /// </summary>
     void OnButtonClick(UINT, int id, CWindow w) noexcept
     {
+        if (_IgnoreNotifications)
+            return;
+
         switch (id)
         {
             case IDC_FILE_PATH_SELECT:
             {
+                const auto Edit = (CEdit) GetDlgItem(IDC_FILE_PATH);
+
                 std::wstring FilePath;
 
-                FilePath.resize(MAX_PATH);
+                FilePath.resize((size_t) Edit.GetWindowTextLengthW() + 1);
 
-                GetDlgItemTextW(IDC_FILE_PATH, FilePath.data(), (int) FilePath.size());
+                const auto Length = Edit.GetWindowTextW(FilePath.data(), (int) FilePath.size());
+
+                FilePath.resize((size_t) Length);
 
                 if (msc::OpenFileDialog(m_hWnd, { { L"All files (*.*)", L"*.*" }}, 0, L"dll", L"Choose the icon file...", msc::GetFullPath(FilePath).c_str(), FilePath))
                     SetDlgItemTextW(IDC_FILE_PATH, FilePath.c_str());
@@ -456,6 +515,18 @@ private:
                 _NewState._ExpandDropTarget = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
                 break;
             }
+
+            case IDC_ACTIVATE_DROP_TARGET:
+            {
+                _NewState._ActivateDropTarget = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+                break;
+            }
+
+            case IDC_DRAW_NODE_IMAGES:
+            {
+                _NewState._DrawNodeImages = (bool) SendDlgItemMessageW(id, BM_GETCHECK);
+                break;
+            }
         }
 
         OnChanged();
@@ -475,9 +546,14 @@ private:
         if (nmhd->code != ILN_SELCHANGE)
             return FALSE;
 
+        const auto Index = SendDlgItemMessageW(IDC_IMAGE_LIST, ILM_GETSELECTEDITEM);
+
+        if (Index == -1)
+            return FALSE;
+
         auto & Image = _NewState._Images[_SelectedImage];
 
-        Image._IconIndex = (uint32_t) SendDlgItemMessageW(IDC_IMAGE_LIST, ILM_GETSELECTEDITEM);
+        Image._IconIndex = (uint32_t) Index;
 
         OnChanged();
 
@@ -497,54 +573,68 @@ private:
     /// </summary>
     bool HasChanged() noexcept
     {
-        std::wstring Text;
+        const auto * State = shared_state_t::Instance().Get();
 
-        Text.resize(4096);
+        if (State == nullptr)
+            return false;
 
         // Text Format
         {
-            if (_NewState._TextFormat != _State._TextFormat)
+            if (_NewState._TextFormat != State->_TextFormat)
                 return true;
         }
 
         // Text Format
         {
-            if (_NewState._ToolTipFormat != _State._ToolTipFormat)
+            if (_NewState._ToolTipFormat != State->_ToolTipFormat)
                 return true;
         }
-
-        auto & Image = _NewState._Images[_SelectedImage];
 
         // File Path and Icon Index
         {
-            if (Image._FilePath != _State._Images[_SelectedImage]._FilePath)
-                return true;
+            for (size_t i = 0; i < (size_t) ItemImage::Count; ++i)
+            {
+                const auto & OldImage = State->_Images[i];
+                const auto & NewImage = _NewState._Images[i];
 
-            if (Image._IconIndex != _State._Images[_SelectedImage]._IconIndex)
-                return true;
+                if (NewImage._FilePath != OldImage._FilePath || NewImage._IconIndex != OldImage._IconIndex)
+                    return true;
+            }
         }
 
         // Image Size
         {
-            if (_NewState._ImageSize != _State._ImageSize)
+            if (_NewState._ImageSize != State->_ImageSize)
                 return true;
         }
 
         // Quick Search
         {
-            if (_NewState._UseQuickSearch != _State._UseQuickSearch)
+            if (_NewState._UseQuickSearch != State->_UseQuickSearch)
                 return true;
         }
 
         // Horizontal scrollbar
         {
-            if (_NewState._UseHorizontalScrollbar != _State._UseHorizontalScrollbar)
+            if (_NewState._UseHorizontalScrollbar != State->_UseHorizontalScrollbar)
                 return true;
         }
 
         // Expand drop target
         {
-            if (_NewState._ExpandDropTarget != _State._ExpandDropTarget)
+            if (_NewState._ExpandDropTarget != State->_ExpandDropTarget)
+                return true;
+        }
+
+        // Activate drop target
+        {
+            if (_NewState._ActivateDropTarget != State->_ActivateDropTarget)
+                return true;
+        }
+
+        // Draw node images
+        {
+            if (_NewState._DrawNodeImages != State->_DrawNodeImages)
                 return true;
         }
 
@@ -554,8 +644,10 @@ private:
     /// <summary>
     /// Updates the icon list.
     /// </summary>
-    void UpdateIconList() noexcept
+    void UpdateIconList()
     {
+        auto Scope = toggle_t(_IgnoreNotifications, true);
+
         const auto & Image = _NewState._Images[_SelectedImage];
 
         // Create the file path.
@@ -563,22 +655,54 @@ private:
 
         HRESULT hr = title_formatter_t::Evaluate(Image._FilePath, nullptr, GUID_NULL, Text);
 
-        if (!SUCCEEDED(hr))
+        if (FAILED(hr))
             Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to evaluate \"%s\": 0x%08X", Image._FilePath.c_str(), hr);
 
         const auto FilePath = SUCCEEDED(hr) ? Text.c_str() : Image._FilePath;
+
+        HWND hIconList = GetDlgItem(IDC_IMAGE_LIST);
+
+        if (hIconList == NULL)
+            return;
+
+        // Disable the image size text box and clear the icon list when no file path is specfied.
+        {
+            const bool HasFilePath = !Image._FilePath.empty() && !FilePath.empty();
+
+            ::EnableWindow(GetDlgItem(IDC_IMAGE_SIZE), HasFilePath);
+
+            if (!HasFilePath)
+            {
+                // Detach the image list from the control.
+                ::SendMessageW(hIconList, ILM_SETIMAGELIST, 0, 0);
+
+                _ImageList.Reset();
+                _ImageListFilePath.clear();
+
+                return;
+            }
+        }
 
         // Create the image list, if necessary.
         {
             int Width = 0, Height = 0;
 
-            if ((_ImageList != NULL) && !::ImageList_GetIconSize(_ImageList, &Width, &Height))
-                return;
+            if (_ImageList != NULL)
+            {
+                if (!::ImageList_GetIconSize(_ImageList, &Width, &Height))
+                {
+                    Width  = 0;
+                    Height = 0;
+                }
+            }
 
             const bool AreEqual = (Width == (int) _NewState._ImageSize) && std::ranges::equal(FilePath, _ImageListFilePath, std::equal_to<>{}, [](unsigned char c) { return std::tolower(c); }, [](unsigned char c) { return std::tolower(c); });
 
             if (!AreEqual)
             {
+                // Detach the image list from the control.
+                ::SendMessageW(hIconList, ILM_SETIMAGELIST, 0, 0);
+
                 _ImageList = image_list_factory_t::Create(FilePath, _NewState._ImageSize);
 
                 if (_ImageList == NULL)
@@ -590,14 +714,16 @@ private:
 
         // Send the image list to the control. Note: We retain ownership of the image list.
         {
-            HWND hIconList = GetDlgItem(IDC_IMAGE_LIST);
-
-            if (hIconList == NULL)
-                return;
-
             ::SendMessageW(hIconList, ILM_SETIMAGELIST, 0, (LPARAM) _ImageList.Get());
 
-            ::SendMessageW(hIconList, ILM_SELECTITEM, (WPARAM) Image._IconIndex, 0);
+            const int Count = _ImageList != NULL ? ::ImageList_GetImageCount(_ImageList.Get()) : 0;
+
+            if (Count > 0)
+            {
+                const uint32_t Index = (Image._IconIndex < (uint32_t) Count) ? Image._IconIndex : 0;
+
+                ::SendMessageW(hIconList, ILM_SELECTITEM, (WPARAM) Index, 0);
+            }
         }
     }
 
@@ -622,14 +748,17 @@ private:
 
         assert(_countof(Map) == ((size_t) ItemImage::Count));
 
-        return (size_t) Map[std::min((size_t) imageIndex, _countof(Map))];
+        if (imageIndex < 0 || imageIndex >= (int) _countof(Map))
+            return (size_t) ItemImage::Folder;
+
+        return (size_t) Map[imageIndex];
     }
 
 private:
     const preferences_page_callback::ptr _Callback;
 
-    size_t _SelectedImage;
-    bool _IgnoreNotifications;
+    size_t _SelectedImage = 0;
+    bool _IgnoreNotifications = false;
 
     state_t _NewState;
 
@@ -638,6 +767,7 @@ private:
 
     fb2k::CDarkModeHooks _DarkMode;
     CToolTipCtrl _ToolTipControl;
+
 };
 
 #pragma region PreferencesPage
@@ -648,7 +778,7 @@ private:
 class PreferencesPage : public preferences_page_impl<preferences_t>
 {
 public:
-    virtual ~PreferencesPage() { }
+    virtual ~PreferencesPage() = default;
 
     const char * get_name()
     {

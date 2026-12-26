@@ -1,5 +1,5 @@
 
-/** $VER: TreeView.h (2026.08.13) P. Stuer **/
+/** $VER: TreeView.h (2026.12.23) P. Stuer **/
 
 #pragma once
 
@@ -11,14 +11,15 @@
 class tree_view_t
 {
 public:
-    tree_view_t() : _hTreeView(), _Id(), _IsAttached(false) { };
+    tree_view_t() = default;
 
     tree_view_t(const tree_view_t &) = delete;
     tree_view_t(const tree_view_t &&) = delete;
+
     tree_view_t & operator=(const tree_view_t &) = delete;
     tree_view_t & operator=(tree_view_t &&) = delete;
 
-    virtual ~tree_view_t() noexcept { };
+    virtual ~tree_view_t() = default;
 
     bool Create(HWND hWndParent, size_t id) noexcept;
     void Destroy() noexcept;
@@ -35,15 +36,17 @@ public:
         return _hTreeView;
     }
 
+    bool Clear() noexcept;
+
     HTREEITEM AddItem(HTREEITEM hParent, HTREEITEM hInsertAfter, UINT state, const void * data) const noexcept;
 
-    bool GetText(HTREEITEM hItem, std::string & text) const noexcept;
-    bool GetText(HTREEITEM hItem, std::wstring & text) const noexcept;
-    bool GetState(HTREEITEM hItem, UINT & state) const noexcept;
-    void * GetData(HTREEITEM hItem) const noexcept;
+    bool GetItemText(HTREEITEM hItem, std::string & text) const noexcept;
+    bool GetItemText(HTREEITEM hItem, std::wstring & text) const noexcept;
+    bool GetItemState(HTREEITEM hItem, UINT & state) const noexcept;
+    void * GetItemData(HTREEITEM hItem) const noexcept;
 
-    bool SetText(HTREEITEM hItem, const std::string & text) const noexcept;
-    bool SetState(HTREEITEM hItem, UINT state, UINT stateMask) const noexcept;
+    bool SetItemText(HTREEITEM hItem, const std::string & text) const noexcept;
+    bool SetItemState(HTREEITEM hItem, UINT state, UINT stateMask) const noexcept;
 
     bool SelectItem(HTREEITEM hTreeItem) const noexcept
     {
@@ -330,7 +333,6 @@ public:
         ::SetWindowPos(_TreeView.Get(), NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
     }
 */
-
     /// <summary>
     /// Enables or disables expanding the drop target after a drop.
     /// </summary>
@@ -353,9 +355,9 @@ protected:
     bool _ExpandDropTarget = true;
 
 private:
-    HWND _hTreeView;
-    size_t _Id;
-    bool _IsAttached;
+    HWND _hTreeView = NULL;
+    size_t _Id = 0;
+    bool _IsAttached = false;
 
     HIMAGELIST _hDragImageList = NULL;
     DropZone _DropZone = DropZone::Unknown;
