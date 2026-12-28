@@ -41,6 +41,7 @@ public:
 
     #pragma endregion
 
+private:
     void GetColors() noexcept final;
     void GetFonts() noexcept final;
 

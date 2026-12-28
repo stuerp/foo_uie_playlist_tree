@@ -105,12 +105,14 @@ LRESULT playlist_uielement_t::OnCreate(CREATESTRUCTW * cs) noexcept
             Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to register drop target: 0x%08X.", hr);
     }
 
-//  _State._Object.clear(); // Uncomment to reset the state.
-
     // Deserialize the treeview.
-    DeserializeNodes(_State._Object);
+    {
+    //  _State._Object.clear(); // Uncomment to reset the treeview configuration.
 
-    ResetAutoComplete();
+        DeserializeNodes(_State._Object);
+
+        ResetAutoComplete();
+    }
 
     // Select the active playlist.
     {
@@ -2007,7 +2009,7 @@ void playlist_uielement_t::SetConfiguration(const char * data, size_t size) noex
 {
     try
     {
-        _State.FromJSON(data, size);
+        _State.Deserialize(data, size);
     }
     catch (const std::exception & ex)
     {
@@ -2025,7 +2027,7 @@ std::string playlist_uielement_t::GetConfiguration(bool format) const noexcept
     try
     {
         // Save the state to a JSON object.
-        auto Object = _State.ToJSON();
+        auto Object = _State.Serialize();
 
         // Add the treeview nodes to the JSON object.
         Object["nodes"] = SerializeNodes();
@@ -2049,7 +2051,7 @@ std::string playlist_uielement_t::GetDefaultConfiguration() noexcept
 {
     state_t DefaultState;
 
-    const auto Config = DefaultState.ToJSON().dump(-1);
+    const auto Config = DefaultState.Serialize().dump(-1);
 
     return Config;
 }
@@ -2059,6 +2061,17 @@ std::string playlist_uielement_t::GetDefaultConfiguration() noexcept
 /// </summary>
 HRESULT playlist_uielement_t::InitImageList() noexcept
 {
+    const auto InitImageSize = [&]() -> uint32_t
+    {
+        const HWND hWnd = m_hWnd ? m_hWnd : ::GetDesktopWindow();
+
+        const UINT DPI = GetMonitorDPI(hWnd);
+
+        return _State.GetImageSize(DPI);
+    };
+
+    _State._ImageSize = InitImageSize();
+
     _ImageList.Reset();
 
     _ImageList = ::ImageList_Create((int) _State._ImageSize, (int) _State._ImageSize, ILC_COLOR32 | ILC_MASK, (int) _State._Images.size(), 0);
@@ -2299,10 +2312,12 @@ void playlist_uielement_t::Import(HWND hWnd)
         if (FAILED(hr))
             Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to initialize image list: 0x%08X.", hr);
 
-        // Deserialize the treeview nodes.
-        DeserializeNodes(_State._Object);
+        // Deserialize the treeview.
+        {
+            DeserializeNodes(_State._Object);
 
-        ResetAutoComplete();
+            ResetAutoComplete();
+        }
 
         // Select the active playlist.
         {

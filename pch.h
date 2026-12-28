@@ -1,5 +1,5 @@
 
-/** $VER: pch.h (2026.08.15) P. Stuer **/
+/** $VER: pch.h (2026.12.28) P. Stuer **/
 
 #pragma once
 
@@ -26,6 +26,8 @@
 #include <bit>
 #include <cassert>
 #include <cmath>
+#include <cstdint>
+#include <iterator>
 #include <memory>
 #include <ranges>
 #include <string>

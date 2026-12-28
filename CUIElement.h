@@ -1,5 +1,5 @@
 
-/** $VER: CUIElement.h (2026.12.23) P. Stuer - Columns User Interface support **/
+/** $VER: CUIElement.h (2026.12.28) P. Stuer - Implements Columns User Interface support **/
 
 #pragma once
 
@@ -28,7 +28,8 @@ public:
 
     virtual ~cui_element_t() = default;
 
-    #pragma region uie::window
+    // Columns User Interface
+    #pragma region uie::window interface
 
     /// <summary>
     /// Gets the category of the extension.
@@ -68,7 +69,7 @@ public:
 
     #pragma endregion
 
-    #pragma region extension_base
+    #pragma region extension_base interface
 
     /// <summary>
     /// Gets the unique ID of extension.
@@ -86,20 +87,24 @@ public:
         out = STR_COMPONENT_NAME;
     }
 
-    void set_config(stream_reader * stream, size_t size, abort_callback & abortHandler) final;
-    void get_config(stream_writer * stream, abort_callback & abortHandler) const final;
+    void set_config(stream_reader * stream, size_t size, abort_callback & abortHandler) override final;
+    void get_config(stream_writer * stream, abort_callback & abortHandler) const override final;
 
     #pragma endregion
-
-    void GetColors() noexcept final;
-    void GetFonts() noexcept final;
 
 protected:
     bool ProcessKeyboardShortcut(WPARAM key) noexcept override;
 
 private:
+    void GetColors() noexcept final;
+    void GetFonts() noexcept final;
+
+private:
+    HWND _hParent = NULL;
     window_host_ptr _Host;
-    HWND _hParent;
+
+    bool _IsColorClientRegistered = false;
+    bool _IsFontClientRegistered = false;
 };
 
 }

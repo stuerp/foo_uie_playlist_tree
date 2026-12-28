@@ -1,5 +1,5 @@
 
-/** $VER: Preferences.cpp (2026.12.26) P. Stuer **/
+/** $VER: Preferences.cpp (2026.12.28) P. Stuer **/
 
 #include "pch.h"
 
@@ -139,7 +139,7 @@ private:
     /// </summary>
     BOOL OnInitDialog(CWindow, LPARAM)
     {
-        static const std::unordered_map<int, const char *> Tips =
+        static const std::pair<int, const char *> Tips[] =
         {
             { IDC_TEXT_FORMAT, "Determines how the text of a tree node gets formatted using Title Formatting." },
             { IDC_TOOL_TIP, "Specifies Title Formatting for the tooltip displayed in the tree view." },
@@ -190,7 +190,7 @@ private:
             {
                 const auto hWnd = GetDlgItem(Id).m_hWnd;
 
-                if (hWnd == NULL)
+                if (hWnd == nullptr)
                     continue;
 
                 const auto TextW = msc::UTF8ToWide(Text);
@@ -233,7 +233,7 @@ private:
     {
         auto Scope = toggle_t(_IgnoreNotifications, true);
 
-        _NewState._ImageSize = std::clamp(_NewState._ImageSize, (uint32_t) 16, (uint32_t) 256);
+        _NewState._ImageSize = std::clamp(_NewState._ImageSize, (uint32_t) state_t::MinImageSize, (uint32_t) state_t::MaxImageSize);
 
         // Text Format
         {
@@ -449,7 +449,7 @@ private:
 
                 Edit.GetWindowTextW(Text.data(), (int) Text.size());
 
-                _NewState._ImageSize = (uint32_t) std::clamp(_wtoi(Text.c_str()), 16, 256);
+                _NewState._ImageSize = std::clamp((uint32_t) _wtoi(Text.c_str()), state_t::MinImageSize, state_t::MaxImageSize);
 
                 // Convert the number back to text in case it got clamped.
                 Text = std::to_wstring(_NewState._ImageSize);
@@ -662,7 +662,7 @@ private:
 
         HWND hIconList = GetDlgItem(IDC_IMAGE_LIST);
 
-        if (hIconList == NULL)
+        if (hIconList == nullptr)
             return;
 
         // Disable the image size text box and clear the icon list when no file path is specfied.
@@ -687,7 +687,7 @@ private:
         {
             int Width = 0, Height = 0;
 
-            if (_ImageList != NULL)
+            if (_ImageList != nullptr)
             {
                 if (!::ImageList_GetIconSize(_ImageList, &Width, &Height))
                 {
@@ -705,7 +705,7 @@ private:
 
                 _ImageList = image_list_factory_t::Create(FilePath, _NewState._ImageSize);
 
-                if (_ImageList == NULL)
+                if (_ImageList == nullptr)
                     Log.AtWarn().Write("Failed to create image list from \"%s\": 0x%08X", FilePath.c_str(), ::GetLastError());
 
                 _ImageListFilePath = FilePath;
@@ -716,7 +716,7 @@ private:
         {
             ::SendMessageW(hIconList, ILM_SETIMAGELIST, 0, (LPARAM) _ImageList.Get());
 
-            const int Count = _ImageList != NULL ? ::ImageList_GetImageCount(_ImageList.Get()) : 0;
+            const int Count = (_ImageList != nullptr) ? ::ImageList_GetImageCount(_ImageList.Get()) : 0;
 
             if (Count > 0)
             {

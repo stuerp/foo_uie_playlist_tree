@@ -1,5 +1,5 @@
 
-/** $VER: ImageList.cpp (2026.12.20) P. Stuer **/
+/** $VER: ImageList.cpp (2026.12.28) P. Stuer **/
 
 #include "pch.h"
 
@@ -19,33 +19,33 @@ using namespace Microsoft::WRL;
 /// </summary>
 HIMAGELIST image_list_factory_t::Create(const std::string & filePath, uint32_t iconSize, uint32_t maxIcons)
 {
-    HIMAGELIST hImageList = NULL;
+    HIMAGELIST hImageList = nullptr;
 
     #pragma warning(disable: 6388) // 'THIS_HINSTANCE' might not be '0': this does not adhere to the specification for the function 'ExtractIconW'.
 
     const std::wstring FilePath = msc::UTF8ToWide(filePath);
 
-    msc::module_t hModule(FilePath);
+    msc::module_t Module(FilePath, true);
 
-    if (hModule)
+    if (Module)
     {
         if (maxIcons == UINT32_MAX)
             maxIcons = ::ExtractIconExW(FilePath.c_str(), -1, nullptr, nullptr, 0);
 
         hImageList = ::ImageList_Create((int) iconSize, (int) iconSize, ILC_COLOR32 | ILC_MASK, (int) maxIcons, 0);
 
-        if (hImageList == NULL)
-            return NULL;
+        if (hImageList == nullptr)
+            return nullptr;
 
         for (uint32_t i = 0; i < maxIcons; ++i)
         {
-            HICON hIcon = NULL;
+            HICON hIcon = nullptr;
 
             const UINT Extracted = ::ExtractIconExW(FilePath.c_str(), (int) i, &hIcon, nullptr, 1);
 
-            if (Extracted != 1 || hIcon == NULL)
+            if (Extracted != 1 || hIcon == nullptr)
             {
-                if (hIcon != NULL)
+                if (hIcon != nullptr)
                     ::DestroyIcon(hIcon);
 
                 break; // No more icons available
@@ -63,28 +63,29 @@ HIMAGELIST image_list_factory_t::Create(const std::string & filePath, uint32_t i
     {
         hImageList = ::ImageList_Create((int) iconSize, (int) iconSize, ILC_COLOR32 | ILC_MASK, (int) 1, 0);
 
-        if (hImageList == NULL)
-            return NULL;
+        if (hImageList == nullptr)
+            return nullptr;
 
         static_api_ptr_t<wic_t> WIC;
 
-        HBITMAP hBitmap = NULL;
+        HBITMAP hBitmap = nullptr;
 
         HRESULT hr = WIC->Load(FilePath, iconSize, iconSize, &hBitmap);
 
-        if (SUCCEEDED(hr) && (hBitmap != NULL))
-            ::ImageList_Add(hImageList, hBitmap, NULL);
+        if (SUCCEEDED(hr) && (hBitmap != nullptr))
+            ::ImageList_Add(hImageList, hBitmap, nullptr);
 
-        if (hBitmap != NULL)
+        if (hBitmap != nullptr)
             ::DeleteObject(hBitmap);
     }
 
-    if (hImageList != NULL)
+    if (hImageList != nullptr)
     {
         if (::ImageList_GetImageCount(hImageList) == 0)
         {
             ::ImageList_Destroy(hImageList);
-            return NULL;
+
+            return nullptr;
         }
     }
 

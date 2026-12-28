@@ -1,5 +1,5 @@
 
-/** $VER: CUIElement.cpp (2026.12.26) P. Stuer **/
+/** $VER: CUIElement.cpp (2026.12.28) P. Stuer **/
 
 #include "pch.h"
 
@@ -25,29 +25,53 @@ static cui::fonts::client::factory<cui_font_client_t> _CUIFontClientFactory;
 /// </summary>
 HWND cui_element_t::create_or_transfer_window(HWND hParent, const window_host_ptr & newHost, const ui_helpers::window_position_t & position)
 {
-    _hParent = hParent;
+    if (!::IsWindow(hParent) || !newHost.is_valid())
+        return nullptr;
 
     if (*this == nullptr)
     {
-        _Host = newHost;
-
         CRect r;
 
         position.convert_to_rect(r);
 
-        Create(hParent, r, 0, WS_CHILD, 0);
+        if (Create(hParent, r, 0, WS_CHILD, 0) == nullptr)
+            return nullptr;
     }
     else
     {
+        const HWND hOldParent = ::GetParent(m_hWnd);
+        const BOOL WasVisible = ::IsWindowVisible(m_hWnd);
+
         ShowWindow(SW_HIDE);
-        SetParent(hParent);
 
-        _Host->relinquish_ownership(*this);
-        _Host = newHost;
+        ::SetLastError(ERROR_SUCCESS);
 
-        SetWindowPos(NULL, position.x, position.y, (int) position.cx, (int) position.cy, SWP_NOZORDER);
+        if ((::SetParent(m_hWnd, hParent) == nullptr) && (::GetLastError() != ERROR_SUCCESS))
+        {
+            if (WasVisible)
+                ShowWindow(SW_SHOW);
+
+            return nullptr;
+        }
+
+        if (!SetWindowPos(NULL, position.x, position.y, (int) position.cx, (int) position.cy, (UINT) (SWP_NOZORDER | (WasVisible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW))))
+        {
+            ::SetParent(m_hWnd, hOldParent);
+
+            if (WasVisible)
+                ShowWindow(SW_SHOW);
+
+            return nullptr;
+        }
+
+        if (_Host.is_valid())
+            _Host->relinquish_ownership(*this);
     }
 
+    _hParent = hParent;
+    _Host    = newHost;
+
+    if (!_IsColorClientRegistered)
     {
         auto Client = &_CUIColorClientFactory.get_static_instance();
 
@@ -55,6 +79,7 @@ HWND cui_element_t::create_or_transfer_window(HWND hParent, const window_host_pt
             Client->_Element = this;
     }
 
+    if (!_IsFontClientRegistered)
     {
         auto Client = &_CUIFontClientFactory.get_static_instance();
 
@@ -72,9 +97,11 @@ HWND cui_element_t::create_or_transfer_window(HWND hParent, const window_host_pt
 /// </summary>
 void cui_element_t::destroy_window()
 {
-    ::DestroyWindow(*this);
+    if (::IsWindow(m_hWnd))
+        ::DestroyWindow(m_hWnd);
 
     _Host.release();
+    _hParent = nullptr;
 }
 
 /// <summary>
