@@ -12,8 +12,6 @@
 #include <ranges>
 #include <cctype>
 
-#include <RAII.h>
-
 #include "PlaylistUIElement.h"
 #include "Tracker.h"
 #include "Resources.h"
@@ -80,6 +78,8 @@ public:
 
             if (State == nullptr)
                 return;
+
+            _NewState._ImageSizeMap.insert_or_assign(_DPI, _ImageSize);
 
             *State = _NewState;
         }
@@ -175,6 +175,13 @@ private:
             _NewState = *State;
         }
 
+        {
+            // Temporarily change DPI awareness for this thread.
+            msc::scoped_dpi_awareness_t DPIAwareness(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
+            _DPI = msc::GetMonitorDPI(m_hWnd);
+        }
+
         _Theme.Initialize(m_hWnd, true);
 
         // Create the tooltip control.
@@ -233,7 +240,7 @@ private:
     {
         auto Scope = toggle_t(_IgnoreNotifications, true);
 
-        _NewState._ImageSize = std::clamp(_NewState._ImageSize, (uint32_t) state_t::MinImageSize, (uint32_t) state_t::MaxImageSize);
+        _ImageSize = std::clamp(_NewState._ImageSize, (uint32_t) state_t::MinImageSize, (uint32_t) state_t::MaxImageSize);
 
         // Text Format
         {
@@ -274,7 +281,7 @@ private:
 
         // Image Size
         {
-            SetDlgItemTextW(IDC_IMAGE_SIZE, std::to_wstring(_NewState._ImageSize).c_str());
+            SetDlgItemTextW(IDC_IMAGE_SIZE, std::to_wstring(_ImageSize).c_str());
         }
 
         // Quick Search
@@ -449,10 +456,10 @@ private:
 
                 Edit.GetWindowTextW(Text.data(), (int) Text.size());
 
-                _NewState._ImageSize = std::clamp((uint32_t) _wtoi(Text.c_str()), state_t::MinImageSize, state_t::MaxImageSize);
+                _ImageSize = std::clamp((uint32_t) _wtoi(Text.c_str()), state_t::MinImageSize, state_t::MaxImageSize);
 
                 // Convert the number back to text in case it got clamped.
-                Text = std::to_wstring(_NewState._ImageSize);
+                Text = std::to_wstring(_ImageSize);
 
                 const auto CaretIndex = Edit.GetCaretIndex();
 
@@ -604,7 +611,7 @@ private:
 
         // Image Size
         {
-            if (_NewState._ImageSize != State->_ImageSize)
+            if (_ImageSize != State->_ImageSize)
                 return true;
         }
 
@@ -696,14 +703,14 @@ private:
                 }
             }
 
-            const bool AreEqual = (Width == (int) _NewState._ImageSize) && std::ranges::equal(FilePath, _ImageListFilePath, std::equal_to<>{}, [](unsigned char c) { return std::tolower(c); }, [](unsigned char c) { return std::tolower(c); });
+            const bool AreEqual = (Width == (int) _ImageSize) && std::ranges::equal(FilePath, _ImageListFilePath, std::equal_to<>{}, [](unsigned char c) { return std::tolower(c); }, [](unsigned char c) { return std::tolower(c); });
 
             if (!AreEqual)
             {
                 // Detach the image list from the control.
                 ::SendMessageW(hIconList, ILM_SETIMAGELIST, 0, 0);
 
-                _ImageList = image_list_factory_t::Create(FilePath, _NewState._ImageSize);
+                _ImageList = image_list_factory_t::Create(FilePath, _ImageSize);
 
                 if (_ImageList == nullptr)
                     Log.AtWarn().Write("Failed to create image list from \"%s\": 0x%08X", FilePath.c_str(), ::GetLastError());
@@ -768,6 +775,8 @@ private:
     fb2k::CDarkModeHooks _DarkMode;
     CToolTipCtrl _ToolTipControl;
 
+    UINT _DPI;
+    uint32_t _ImageSize;
 };
 
 #pragma region PreferencesPage

@@ -84,6 +84,7 @@ public:
     bool _DrawNodeImages;
 
     std::vector<image_t> _Images;
+    std::map<uint32_t, uint32_t> _ImageSizeMap;
 
     inline static constexpr uint32_t CurrentSchemaVersion = 2; // v1.7.0.0
 
@@ -93,9 +94,6 @@ public:
     /* Not serialized */
     uint32_t _ImageSize;    // The image size for the current DPI setting.
     json _Object;
-
-private:
-    std::map<uint32_t, uint32_t> _ImageSizeMap;
 };
 
 extern state_t _State;

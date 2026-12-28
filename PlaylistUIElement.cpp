@@ -139,7 +139,7 @@ LRESULT playlist_uielement_t::OnCreate(CREATESTRUCTW * cs) noexcept
 
     _DarkMode.AddControls(m_hWnd);
 
-   _UIElementTracker.Add(this);
+    _UIElementTracker.Add(this);
 
     return 0;
 }
@@ -2064,6 +2064,9 @@ HRESULT playlist_uielement_t::InitImageList() noexcept
     const auto InitImageSize = [&]() -> uint32_t
     {
         const HWND hWnd = m_hWnd ? m_hWnd : ::GetDesktopWindow();
+
+        // Temporarily change DPI awareness for this thread.
+        msc::scoped_dpi_awareness_t DPIAwareness(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
         const UINT DPI = GetMonitorDPI(hWnd);
 
