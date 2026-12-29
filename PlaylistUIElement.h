@@ -1,5 +1,5 @@
 
-/** $VER: PlaylistsUIElement.h (2026.12.26) P. Stuer **/
+/** $VER: PlaylistsUIElement.h (2026.12.29) P. Stuer **/
 
 #pragma once
 
@@ -8,6 +8,7 @@
 #include "DropTarget.h"
 #include "EditSubclass.h"
 #include "FolderManager.h"
+#include "HostHook.h"
 #include "MultiSelectTreeView.h"
 #include "PlaylistLockManager.h"
 #include "PlaylistTreeView.h"
@@ -97,6 +98,8 @@ private:
 
     void ShowContextMenu(POINT pt, HTREEITEM hSelectedItem) noexcept;
 
+    LRESULT OnHostNotification(UINT uMsg, WPARAM wParam, LPARAM lParam) noexcept;
+
     BEGIN_MSG_MAP_EX(playlist_uielement_t)
         MSG_WM_CREATE(OnCreate)
         MSG_WM_DESTROY(OnDestroy)
@@ -130,6 +133,9 @@ private:
         NOTIFY_HANDLER_EX(IDC_TREEVIEW, TVN_BEGINDRAG, OnBeginDrag)
         NOTIFY_HANDLER_EX(IDC_TREEVIEW, TVN_ITEMEXPANDING, OnItemExpanding)
         NOTIFY_HANDLER_EX(IDC_TREEVIEW, TVN_ITEMEXPANDED, OnItemExpanded)
+
+        
+        MESSAGE_HANDLER_EX(UM_NOTIFY_COMPONENT, OnHostNotification)
 
 //      CHAIN_MSG_MAP(multi_select_tree_view_t)
     END_MSG_MAP()
@@ -216,6 +222,9 @@ protected:
     CEdit _EditBox;
 
 private:
+    std::unique_ptr<host_hook_t> _Hook;
+    UINT _DPI = USER_DEFAULT_SCREEN_DPI;
+
     imagelist_t _ImageList;
 
     static_api_ptr_t<folder_manager_t> _FolderManager;

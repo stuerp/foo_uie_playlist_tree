@@ -1,5 +1,5 @@
 
-/** $VER: TreeView.h (2026.12.23) P. Stuer **/
+/** $VER: TreeView.h (2026.12.29) P. Stuer **/
 
 #pragma once
 
@@ -37,6 +37,16 @@ public:
     }
 
     bool Clear() noexcept;
+
+    void DisableRedraw() noexcept
+    {
+        ::SendMessageW(_hTreeView, WM_SETREDRAW, FALSE, 0);
+    }
+
+    void EnableRedraw() noexcept
+    {
+        ::SendMessageW(_hTreeView, WM_SETREDRAW, TRUE, 0);
+    }
 
     HTREEITEM AddItem(HTREEITEM hParent, HTREEITEM hInsertAfter, UINT state, const void * data) const noexcept;
 

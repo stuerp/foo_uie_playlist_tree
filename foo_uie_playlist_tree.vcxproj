@@ -383,6 +383,7 @@
     <ClInclude Include="DropTarget.h" />
     <ClInclude Include="EditSubclass.h" />
     <ClInclude Include="FolderManager.h" />
+    <ClInclude Include="HostHook.h" />
     <ClInclude Include="IconList.h" />
     <ClInclude Include="ImageList.h" />
     <ClInclude Include="Log.h" />

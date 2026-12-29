@@ -1,10 +1,11 @@
 
-/** $VER: PlaylistsUIElement.cpp (2026.12.26) P. Stuer **/
+/** $VER: PlaylistsUIElement.cpp (2026.12.29) P. Stuer **/
 
 #include "pch.h"
 
 #include "PlaylistUIElement.h"
 
+#include "HostHook.h"
 #include "ImageList.h"
 #include "TitleFormat.h"
 #include "Node.h"
@@ -54,64 +55,6 @@ playlist_uielement_t::~playlist_uielement_t()
     }
 }
 
-class ParentWindowSubclass
-{
-public:
-    explicit ParentWindowSubclass(HWND hwnd) : m_hwnd(hwnd)
-    {
-        SetWindowSubclass(m_hwnd, SubclassProc, reinterpret_cast<UINT_PTR>(this), reinterpret_cast<DWORD_PTR>(this));
-    }
-
-    ~ParentWindowSubclass()
-    {
-        if (m_hwnd && IsWindow(m_hwnd))
-            RemoveWindowSubclass(m_hwnd, SubclassProc, reinterpret_cast<UINT_PTR>(this));
-    }
-
-    ParentWindowSubclass(const ParentWindowSubclass &) = delete;
-    ParentWindowSubclass & operator=(const ParentWindowSubclass &) = delete;
-
-private:
-    static LRESULT CALLBACK SubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR subclassId, DWORD_PTR refData)
-    {
-        auto * This = reinterpret_cast<ParentWindowSubclass*>(refData);
-
-        switch (msg)
-        {
-            case WM_WINDOWPOSCHANGED:
-            {
-                const auto * pos = reinterpret_cast<const WINDOWPOS*>(lParam);
-
-                This->OnWindowPosChanged(*pos);
-                break;
-            }
-
-            case WM_DPICHANGED:
-            {
-                const UINT dpi = HIWORD(wParam);
-
-                console::print("************** DPI changed ********************");
-                break;
-            }
-
-            case WM_NCDESTROY:
-                ::RemoveWindowSubclass(hwnd, SubclassProc, subclassId);
-
-                This->m_hwnd = nullptr;
-                break;
-        }
-
-        return ::DefSubclassProc(hwnd, msg, wParam, lParam);
-    }
-
-    void OnWindowPosChanged(const WINDOWPOS& pos)
-    {
-        console::print(std::format("{},{},{},{}", pos.x, pos.y, pos.cx, pos.cy).c_str());
-    }
-
-    HWND m_hwnd = nullptr;
-};
-
 /// <summary>
 /// Creates the window.
 /// </summary>
@@ -119,12 +62,8 @@ LRESULT playlist_uielement_t::OnCreate(CREATESTRUCTW * cs) noexcept
 {
     HWND hParent = ::GetAncestor(m_hWnd, GA_ROOT);
 
-    wchar_t className[256]{};
-    ::GetWindowTextW(hParent, className, 256);
-
-    OutputDebugStringW(className);
-
-    static ParentWindowSubclass Subclass(hParent);
+    // Install a hook to receive notifications from our host when it moves. A subclass does not work because it gets remove by someone else at a later time.
+    _Hook = std::make_unique<host_hook_t>(hParent, m_hWnd);
 
     // Create the tree view.
     {
@@ -174,9 +113,13 @@ LRESULT playlist_uielement_t::OnCreate(CREATESTRUCTW * cs) noexcept
 
     // Deserialize the treeview.
     {
+        _TreeView.DisableRedraw();
+
     //  _State._Object.clear(); // Uncomment to reset the treeview configuration.
 
         DeserializeNodes(_State._Object);
+
+        _TreeView.EnableRedraw();
 
         ResetAutoComplete();
     }
@@ -629,6 +572,30 @@ HBRUSH playlist_uielement_t::OnCtlColorEdit(CDCHandle dc, CEdit) const noexcept
     dc.SelectFont(_Theme.GetPlaylistFont());
 
     return _Theme.GetWindowBrush();
+}
+
+/// <summary>
+/// Handles a notification from the host.
+/// </summary>
+LRESULT playlist_uielement_t::OnHostNotification(UINT msg, WPARAM wParam, LPARAM lParam) noexcept
+{
+    UINT NewDPI = USER_DEFAULT_SCREEN_DPI;
+
+    // Temporarily change DPI awareness for this thread to get the real monitor DPI.
+    {
+        msc::scoped_dpi_awareness_t DPIAwareness(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
+        NewDPI = GetMonitorDPI(m_hWnd);
+    }
+
+    if (NewDPI != _DPI)
+    {
+        Log.Write("***** DPI change *****");
+
+        _DPI = NewDPI;
+    }
+
+    return 0;
 }
 
 /// <summary>
@@ -2132,12 +2099,14 @@ HRESULT playlist_uielement_t::InitImageList() noexcept
     {
         const HWND hWnd = m_hWnd ? m_hWnd : ::GetDesktopWindow();
 
-        // Temporarily change DPI awareness for this thread.
-        msc::scoped_dpi_awareness_t DPIAwareness(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        // Temporarily change DPI awareness for this thread to get the real monitor DPI.
+        {
+            msc::scoped_dpi_awareness_t DPIAwareness(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
-        const UINT DPI = GetMonitorDPI(hWnd);
+            _DPI = GetMonitorDPI(hWnd);
+        }
 
-        return _State.GetImageSize(DPI);
+        return _State.GetImageSize(_DPI);
     };
 
     _State._ImageSize = InitImageSize();
@@ -2372,9 +2341,6 @@ void playlist_uielement_t::Import(HWND hWnd)
 
     try
     {
-        if (!_TreeView.Clear())
-            return;
-
         SetConfiguration(JSON.data(), JSON.size());
 
         HRESULT hr = InitImageList();
@@ -2384,7 +2350,13 @@ void playlist_uielement_t::Import(HWND hWnd)
 
         // Deserialize the treeview.
         {
+            _TreeView.DisableRedraw();
+
+            (void) _TreeView.Clear();
+
             DeserializeNodes(_State._Object);
+
+            _TreeView.EnableRedraw();
 
             ResetAutoComplete();
         }

@@ -54,6 +54,7 @@
     <ClInclude Include="StringEnumerator.h" />
     <ClInclude Include="WIC.h" />
     <ClInclude Include="SharedState.h" />
+    <ClInclude Include="HostHook.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="README.md" />
