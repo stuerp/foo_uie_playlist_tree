@@ -588,12 +588,20 @@ LRESULT playlist_uielement_t::OnHostNotification(UINT msg, WPARAM wParam, LPARAM
         NewDPI = GetMonitorDPI(m_hWnd);
     }
 
-    if (NewDPI != _DPI)
-    {
-        Log.Write("***** DPI change *****");
+    if (NewDPI == _DPI)
+        return 0;
 
-        _DPI = NewDPI;
-    }
+    // Update the image list.
+    _DPI = NewDPI;
+
+    _Theme.Initialize(m_hWnd);
+
+    HRESULT hr = InitImageList();
+
+    if (FAILED(hr))
+        Log.AtWarn().Write(STR_COMPONENT_BASENAME " failed to initialize image list: 0x%08X.", hr);
+
+    _TreeView.RefreshAllItems();
 
     return 0;
 }
@@ -2095,6 +2103,7 @@ std::string playlist_uielement_t::GetDefaultConfiguration() noexcept
 /// </summary>
 HRESULT playlist_uielement_t::InitImageList() noexcept
 {
+    // Determine the best-fit image size for the current monitor DPI.
     const auto InitImageSize = [&]() -> uint32_t
     {
         const HWND hWnd = m_hWnd ? m_hWnd : ::GetDesktopWindow();
@@ -2352,9 +2361,8 @@ void playlist_uielement_t::Import(HWND hWnd)
         {
             _TreeView.DisableRedraw();
 
-            (void) _TreeView.Clear();
-
-            DeserializeNodes(_State._Object);
+            if (_TreeView.Clear())
+                DeserializeNodes(_State._Object);
 
             _TreeView.EnableRedraw();
 
