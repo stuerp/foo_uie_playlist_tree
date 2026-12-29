@@ -54,11 +54,78 @@ playlist_uielement_t::~playlist_uielement_t()
     }
 }
 
+class ParentWindowSubclass
+{
+public:
+    explicit ParentWindowSubclass(HWND hwnd) : m_hwnd(hwnd)
+    {
+        SetWindowSubclass(m_hwnd, SubclassProc, reinterpret_cast<UINT_PTR>(this), reinterpret_cast<DWORD_PTR>(this));
+    }
+
+    ~ParentWindowSubclass()
+    {
+        if (m_hwnd && IsWindow(m_hwnd))
+            RemoveWindowSubclass(m_hwnd, SubclassProc, reinterpret_cast<UINT_PTR>(this));
+    }
+
+    ParentWindowSubclass(const ParentWindowSubclass &) = delete;
+    ParentWindowSubclass & operator=(const ParentWindowSubclass &) = delete;
+
+private:
+    static LRESULT CALLBACK SubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR subclassId, DWORD_PTR refData)
+    {
+        auto * This = reinterpret_cast<ParentWindowSubclass*>(refData);
+
+        switch (msg)
+        {
+            case WM_WINDOWPOSCHANGED:
+            {
+                const auto * pos = reinterpret_cast<const WINDOWPOS*>(lParam);
+
+                This->OnWindowPosChanged(*pos);
+                break;
+            }
+
+            case WM_DPICHANGED:
+            {
+                const UINT dpi = HIWORD(wParam);
+
+                console::print("************** DPI changed ********************");
+                break;
+            }
+
+            case WM_NCDESTROY:
+                ::RemoveWindowSubclass(hwnd, SubclassProc, subclassId);
+
+                This->m_hwnd = nullptr;
+                break;
+        }
+
+        return ::DefSubclassProc(hwnd, msg, wParam, lParam);
+    }
+
+    void OnWindowPosChanged(const WINDOWPOS& pos)
+    {
+        console::print(std::format("{},{},{},{}", pos.x, pos.y, pos.cx, pos.cy).c_str());
+    }
+
+    HWND m_hwnd = nullptr;
+};
+
 /// <summary>
 /// Creates the window.
 /// </summary>
 LRESULT playlist_uielement_t::OnCreate(CREATESTRUCTW * cs) noexcept
 {
+    HWND hParent = ::GetAncestor(m_hWnd, GA_ROOT);
+
+    wchar_t className[256]{};
+    ::GetWindowTextW(hParent, className, 256);
+
+    OutputDebugStringW(className);
+
+    static ParentWindowSubclass Subclass(hParent);
+
     // Create the tree view.
     {
         if (!_TreeView.Create(m_hWnd, IDC_TREEVIEW))
