@@ -85,7 +85,7 @@ To create the component first build the x86, x64 and/or ARM64EC configuration.
 v1.7.0.0-alpha1, 2026-12-29
 
 - New: The Preferences dialog will remember the image size for the DPI settings of the monitor. Moving the foobar2000 window to a monitor that has known DPI settings will adjust the image size of the treeview.
-  - E.g. the default is 16 pixels on a 96 DPI (100% scale) monitor. Move the window to a 144 DPI (150% scale) monitor and set the image size to 32 pixels. The component will now switch automatically between image sizes when you move the windows between monitors.
+  - E.g. the default image size is 16 pixels on a 96 DPI (100% scale) monitor. Move the window to a 144 DPI (150% scale) monitor and set the image size to 32 pixels. The component will now switch automatically between image sizes when you move the windows between monitors.
 
 ## Acknowledgements / Credits
 

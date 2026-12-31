@@ -60,10 +60,14 @@ playlist_uielement_t::~playlist_uielement_t()
 /// </summary>
 LRESULT playlist_uielement_t::OnCreate(CREATESTRUCTW * cs) noexcept
 {
-    HWND hParent = ::GetAncestor(m_hWnd, GA_ROOT);
+    Log.AtInfo().Write(ToStringMonitorInfo(m_hWnd).c_str());
 
-    // Install a hook to receive notifications from our host when it moves. A subclass does not work because it gets remove by someone else at a later time.
-    _Hook = std::make_unique<host_hook_t>(hParent, m_hWnd);
+    // Install a hook to receive notifications from our host when it moves. A subclass does not work because it gets removed by someone else at a later time.
+    {
+        HWND hParent = ::GetAncestor(m_hWnd, GA_ROOT);
+
+        _Hook = std::make_unique<host_hook_t>(hParent, m_hWnd);
+    }
 
     // Create the tree view.
     {
